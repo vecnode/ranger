@@ -1367,7 +1367,7 @@ order    = 2
 stems      = ["vn-ranger"]
 extensions = ["zip", "tar.gz"]
 binary     = "vn-ranger"
-docs       = "https://github.com/vecnode/vn-ranger#build"
+docs       = "https://github.com/vecnode/ranger#build"
 
 [app.launch]
 windows = ["{bin}"]

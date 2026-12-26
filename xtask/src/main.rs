@@ -269,11 +269,10 @@ fn signature() -> Result<(), String> {
     let needle = antivirus_test_file();
     let mut checked: u32 = 0;
     for profile in ["release", "debug"] {
-        let path = root.join("target").join(profile).join(if cfg!(windows) {
-            "vn-ranger.exe"
-        } else {
-            "vn-ranger"
-        });
+        let path =
+            root.join("target")
+                .join(profile)
+                .join(if cfg!(windows) { "ranger.exe" } else { "ranger" });
         if !path.is_file() {
             continue;
         }
@@ -429,7 +428,7 @@ fn test() -> Result<(), String> {
     run(&[
         "check",
         "--package",
-        "vn-ranger",
+        "ranger",
         "--all-targets",
         "--profile",
         CI_PROFILE,

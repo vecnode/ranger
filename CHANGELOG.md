@@ -4,6 +4,46 @@ All notable changes to vn-ranger are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-26
+
+The ranger revamp, the move to app-core v0.8.0, the rename from vn-ranger and the
+first single-zip release.
+
+### Changed
+
+- **The application is called `ranger`.** The Cargo package, binary (`ranger.exe` on
+  Windows), window and tray label, CLI messages, report headings, autostart entry name and
+  default data folder use the new name. The repository is still `vecnode/vn-ranger`.
+  The data folder is `%APPDATA%\ranger` on Windows, `~/Library/Application Support/ranger`
+  on macOS and `$XDG_DATA_HOME/ranger` on Linux; `RANGER_DATA_DIR` moves it. A profile
+  created under the old `vn-ranger` path is not moved automatically.
+- **Six destinations instead of eleven.** Home, Clean, Antivirus, Scout, Activity and
+  Settings replace the old rail. Antivirus has Findings and Definitions tabs; Scout has
+  Processes, Startup, Network and Changes tabs. Old saved page names migrate to the new
+  destinations.
+- **The foundation is app-core v0.8.0**: `vn-core`, `vn-platform`, `vn-ui`, `vn-shell`,
+  `vn-signature` and `vn-binary` are pinned to the new tag. Unused `vn-sys`, `nix` and
+  `is_elevated` declarations were removed; `plist` stays macOS-only.
+- **The release is one small Windows x86_64 zip**, `ranger-0.2.0-windows-x86_64.zip`.
+  It contains `ranger.exe`, `README.md`, `LICENSE` and `THIRD-PARTY-NOTICES.md` in one
+  top-level folder. There are no per-OS builds, source archive or separate checksum
+  asset. The release profile now optimises for size: `opt-level = "z"`, fat LTO,
+  aborting panics and stripped symbols, with the CRT linked statically in the release
+  workflow.
+- The repository is now `vecnode/ranger`; the old `vn-ranger` GitHub URL redirects here.
+- **Windows open dark by default**, and the shell owns page and theme changes directly.
+- Home counts Attention findings and signature matches as the things that need a look,
+  and leaves lower-priority notices as a separate, labelled list.
+- Finding rows are compact; the full evidence and the likely benign explanation open in a
+  review dialog. The list offers Show more rather than drawing every row at once.
+- Clean's sidebar text wraps, so the guardrails and next steps stay inside the window.
+
+### Fixed
+
+- A dry-run no longer reports a stale zero before its worker finishes. The notice is
+  written when the measured report arrives, and the window keeps repainting while Clean,
+  content and deep-check jobs are running.
+
 ## [0.1.10] - 2026-12-06
 
 The foundation moves from `vn-core` v0.3.0 to v0.3.5. Nothing ranger detects or draws
@@ -682,12 +722,12 @@ vocabulary, one evidence ledger, and a size budget that pays for them.
 - vn-launcher cannot install the release until its own install path ships; ranger is
   built to the contract now.
 
-[Unreleased]: https://github.com/vecnode/vn-ranger/compare/v0.1.5...HEAD
-[0.1.7]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.7
-[0.1.6]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.6
-[0.1.5]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.5
-[0.1.4]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.4
-[0.1.3]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.3
-[0.1.2]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.2
-[0.1.1]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.1
-[0.1.0]: https://github.com/vecnode/vn-ranger/releases/tag/v0.1.0
+[0.2.0]: https://github.com/vecnode/ranger/compare/v0.1.9...v0.2.0
+[0.1.7]: https://github.com/vecnode/ranger/releases/tag/v0.1.7
+[0.1.6]: https://github.com/vecnode/ranger/releases/tag/v0.1.6
+[0.1.5]: https://github.com/vecnode/ranger/releases/tag/v0.1.5
+[0.1.4]: https://github.com/vecnode/ranger/releases/tag/v0.1.4
+[0.1.3]: https://github.com/vecnode/ranger/releases/tag/v0.1.3
+[0.1.2]: https://github.com/vecnode/ranger/releases/tag/v0.1.2
+[0.1.1]: https://github.com/vecnode/ranger/releases/tag/v0.1.1
+[0.1.0]: https://github.com/vecnode/ranger/releases/tag/v0.1.0

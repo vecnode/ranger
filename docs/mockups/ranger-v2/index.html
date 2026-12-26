@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>ranger — interface concept</title>
+  <link rel="icon" href="../../../assets/logo/vn-ranger-app-64.png">
+  <!-- impeccable-disable overused-font: app-core v0.8.0 pins Inter and JetBrains Mono for every suite window -->
+  <link rel="stylesheet" href="mockup.css">
+  <script>
+    document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") === "light" ? "light" : "dark";
+  </script>
+</head>
+<body data-view="home">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.2V20h5v-6h3v6h5v-9.8"/></symbol>
+    <symbol id="i-clean" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 19 6v5.2c0 4.3-2.7 7.6-7 9.8-4.3-2.2-7-5.5-7-9.8V6z"/></symbol>
+    <symbol id="i-scout" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><path d="m15.5 8.5 3.5-3.5"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2-7 4 14 2-7h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 5 5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 6.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 22 20H2z"/><path d="M12 9v5"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M12 7.2 5.5 15.8M12 7.2l6.5 8.6M7.2 18h9.6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-15-4L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 15 4l2-2"/><path d="M21 20v-5h-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-copy">
+          <div class="brand-name">ranger</div>
+          <div class="brand-tagline">Cleaner, checker and scout.</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="top-status"><span class="status-dot" aria-hidden="true"></span>Last check 3 min ago</span>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light appearance">
+          <svg class="icon small" aria-hidden="true"><use id="theme-icon" href="#i-sun"></use></svg>
+          <span id="theme-label">Light</span>
+        </button>
+        <span class="concept-badge" title="Design concept. Sample data only.">Concept</span>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <aside class="rail" aria-label="Primary navigation">
+        <nav aria-label="Tasks">
+          <button class="rail-item" type="button" data-nav="home" aria-current="page">
+            <svg class="icon rail-icon" aria-hidden="true"><use href="#i-home"></use></svg><span>Home</span>
+          </button>
+          <button class="rail-item" type="button" data-nav="clean">
+            <svg class="icon rail-icon" aria-hidden="true"><use href="#i-clean"></use></svg><span>Clean</span><span class="count-badge">1.8 GB</span>
+          </button>
+          <button class="rail-item" type="button" data-nav="antivirus">
+            <svg class="icon rail-icon" aria-hidden="true"><use href="#i-shield"></use></svg><span>Antivirus</span><span class="count-badge">2</span>
+          </button>
+          <button class="rail-item" type="button" data-nav="scout">
+            <svg class="icon rail-icon" aria-hidden="true"><use href="#i-scout"></use></svg><span>Scout</span>
+          </button>
+        </nav>
+        <div class="rail-rule"></div>
+        <nav aria-label="Records">
+          <button class="rail-item" type="button" data-nav="activity">
+            <svg class="icon rail-icon" aria-hidden="true"><use href="#i-activity"></use></svg><span>Activity</span><span class="count-badge">1</span>
+          </button>
+        </nav>
+        <div class="rail-spacer"></div>
+        <button class="rail-item rail-settings" type="button" data-nav="settings">
+          <svg class="icon rail-icon" aria-hidden="true"><use href="#i-settings"></use></svg><span>Settings</span>
+        </button>
+        <footer class="rail-foot">
+          <div class="lock-line">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg><span>Data stays on this computer</span>
+          </div>
+          <div class="version-line">v0.1.10 · local only, no telemetry</div>
+          <div class="concept-line">Interface concept · sample data</div>
+        </footer>
+      </aside>
+
+      <main class="main" id="main" tabindex="-1">
+        <!-- ── Home ─────────────────────────────────────────────────── -->
+        <section class="view view-home" aria-labelledby="home-title">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 id="home-title">Home</h1>
+                <p>The short version of what ranger sees.</p>
+              </div>
+              <div class="page-actions">
+                <button class="btn secondary" type="button" data-toast="A new scan would start here. The sample last check finished 3 minutes ago.">
+                  <svg class="icon small" aria-hidden="true"><use href="#i-refresh"></use></svg>Scan again
+                </button>
+              </div>
+            </div>
+
+            <section class="status-summary" aria-label="Current summary">
+              <div class="status-main">
+                <h2>Two things need a look.</h2>
+                <p>Checked 3 minutes ago as a standard account. Ranger has not changed a file.</p>
+                <div class="status-facts">
+                  <span class="fact"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>Completed in 8.2 s</span>
+                  <span class="fact"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>34 rules · 47,812 signatures</span>
+                </div>
+              </div>
+              <div class="quick-links" aria-label="Jump to a task">
+                <button class="quick-stat" type="button" data-nav="clean">
+                  <span class="quick-num">1.8 GB</span>
+                  <span class="quick-label">available to review</span>
+                  <span class="quick-go">Open Clean <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+                </button>
+                <button class="quick-stat" type="button" data-nav="antivirus">
+                  <span class="quick-num">1</span>
+                  <span class="quick-label">signature match</span>
+                  <span class="quick-go">Open Antivirus <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+                </button>
+                <button class="quick-stat" type="button" data-nav="scout">
+                  <span class="quick-num">282</span>
+                  <span class="quick-label">processes right now</span>
+                  <span class="quick-go">Open Scout <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+                </button>
+              </div>
+            </section>
+
+            <div class="home-grid">
+              <section class="card work-list" aria-labelledby="look-title">
+                <div class="card-head">
+                  <h2 id="look-title">Needs a look</h2>
+                  <span class="count-plain">2 items</span>
+                </div>
+
+                <article class="work-row">
+                  <span class="tone-icon danger"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                  <div>
+                    <div class="work-meta">
+                      <span class="badge danger">Signature match</span>
+                      <span class="work-path">Downloads\eicar.com.txt</span>
+                    </div>
+                    <h3>File matches the EICAR test signature</h3>
+                    <p>The built-in EICAR signature is a harmless test string. A match shows the checker can read it — it is not evidence of malware.</p>
+                  </div>
+                  <button class="btn secondary small" type="button" data-dialog="signature">Review</button>
+                </article>
+
+                <article class="work-row">
+                  <span class="tone-icon warn"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+                  <div>
+                    <div class="work-meta">
+                      <span class="badge warn">Notice</span>
+                      <span class="work-path">Spotify.exe</span>
+                    </div>
+                    <h3>A startup item is new since the baseline</h3>
+                    <p>Added after you accepted the baseline on 14 Aug. Likely benign: an app you installed or updated that starts with the session.</p>
+                  </div>
+                  <button class="btn secondary small" type="button" data-nav="scout" data-scout-tab="startup">Open</button>
+                </article>
+              </section>
+
+              <aside class="card coverage" aria-labelledby="coverage-title">
+                <div class="card-head">
+                  <h2 id="coverage-title">What was checked</h2>
+                  <span class="count-plain">Standard view</span>
+                </div>
+                <ul class="coverage-list">
+                  <li class="coverage-row">
+                    <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                    <div><strong>Files and signatures</strong><span>47,812 hashes compared · one local signature match</span></div>
+                  </li>
+                  <li class="coverage-row">
+                    <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                    <div><strong>Processes and startup</strong><span>282 processes · 132 startup items</span></div>
+                  </li>
+                  <li class="coverage-row">
+                    <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                    <div><strong>Network listeners</strong><span>96 sockets · one listens on every interface</span></div>
+                  </li>
+                  <li class="coverage-row">
+                    <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+                    <div><strong>Standard account only</strong><span>Some services and other users' sockets are not visible without elevation.</span></div>
+                  </li>
+                </ul>
+                <div class="limit-note">
+                  <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+                  <p><strong>No real-time shield.</strong> Ranger checks on demand, not in the background.<br>
+                    <button class="link-btn" type="button" data-toast="On Windows, an administrator scan asks for consent. The elevated copy writes one report and exits; it cannot clean or quarantine.">Run an administrator scan <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+                  </p>
+                </div>
+              </aside>
+            </div>
+
+            <div class="page-footnote">
+              <span>Standard account · data stays on this computer</span>
+              <button class="link-btn" type="button" data-nav="activity">Open Activity <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Clean ─────────────────────────────────────────────────── -->
+        <section class="view view-clean" aria-labelledby="clean-title">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 id="clean-title">Clean</h1>
+                <p>Old files in places ranger can clear safely. Nothing moves until you review it.</p>
+              </div>
+              <div class="page-actions">
+                <button class="btn primary" id="clean-review-top" type="button" data-dialog="clean">
+                  <span id="clean-review-label">Review selection (5)</span>
+                </button>
+              </div>
+            </div>
+
+            <section class="clean-summary" aria-label="Cleanup summary">
+              <div class="clean-total">
+                <strong class="figure" id="clean-total">1.8 GB</strong>
+                <span class="unit">across <span id="clean-total-categories">5</span> cleanup categories</span>
+              </div>
+              <div class="clean-meta">
+                <p><span id="clean-summary-count">5 selected</span> · <span id="clean-summary-size">1.8 GB</span> of the measured total</p>
+                <p>Measured 3 minutes ago. None of it has been removed.</p>
+              </div>
+            </section>
+
+            <div class="clean-grid">
+              <section class="card" aria-labelledby="available-title">
+                <div class="card-head">
+                  <h2 id="available-title">Available to clear</h2>
+                  <span class="count-plain">Older than 24 hours unless noted</span>
+                </div>
+
+                <label class="clean-row">
+                  <input type="checkbox" data-clean-item data-bytes="428" checked>
+                  <span class="tone-icon slate"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                  <span class="clean-text">
+                    <span class="clean-name">Temporary files</span>
+                    <span class="clean-desc">%LOCALAPPDATA%\Temp<span class="sep">·</span>older than 24 hours<span class="sep">·</span>1,204 entries</span>
+                  </span>
+                  <span class="clean-size">428 MB</span>
+                </label>
+
+                <label class="clean-row">
+                  <input type="checkbox" data-clean-item data-bytes="612" checked>
+                  <span class="tone-icon slate"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                  <span class="clean-text">
+                    <span class="clean-name">Internet cache</span>
+                    <span class="clean-desc">%LOCALAPPDATA%\Microsoft\Windows\INetCache<span class="sep">·</span>older than 24 hours<span class="sep">·</span>8,931 entries</span>
+                  </span>
+                  <span class="clean-size">612 MB</span>
+                </label>
+
+                <label class="clean-row">
+                  <input type="checkbox" data-clean-item data-bytes="490" checked>
+                  <span class="tone-icon slate"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                  <span class="clean-text">
+                    <span class="clean-name">Package manager caches</span>
+                    <span class="clean-desc">pip, npm, Yarn and NuGet caches<span class="sep">·</span>older than 24 hours<span class="sep">·</span>2,118 entries</span>
+                  </span>
+                  <span class="clean-size">490 MB</span>
+                </label>
+
+                <label class="clean-row">
+                  <input type="checkbox" data-clean-item data-bytes="191" checked>
+                  <span class="tone-icon slate"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                  <span class="clean-text">
+                    <span class="clean-name">Crash dumps</span>
+                    <span class="clean-desc">%LOCALAPPDATA%\CrashDumps<span class="sep">·</span>older than 24 hours<span class="sep">·</span>5 entries</span>
+                  </span>
+                  <span class="clean-size">191 MB</span>
+                </label>
+
+                <label class="clean-row">
+                  <input type="checkbox" data-clean-item data-bytes="86" checked>
+                  <span class="tone-icon slate"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                  <span class="clean-text">
+                    <span class="clean-name">GPU shader cache</span>
+                    <span class="clean-desc">%LOCALAPPDATA%\D3DSCache<span class="sep">·</span>older than 24 hours<span class="sep">·</span>213 entries</span>
+                  </span>
+                  <span class="clean-size">86 MB</span>
+                </label>
+
+                <div class="clean-footer">
+                  <span><strong id="clean-footer-count">5 of 5</strong> categories selected</span>
+                  <span><strong id="clean-footer-size">1.8 GB</strong> selected</span>
+                </div>
+              </section>
+
+              <aside class="stack">
+                <section class="card card-padded" aria-labelledby="next-title">
+                  <h2 id="next-title">What happens next</h2>
+                  <ol class="steps">
+                    <li><span class="step-no">1</span><span><strong>Ranger refreshes the preview.</strong> Sizes, ages and links are checked again.</span></li>
+                    <li><span class="step-no">2</span><span><strong>You confirm the exact list.</strong> Every entry has a path and a size.</span></li>
+                    <li><span class="step-no">3</span><span><strong>Only then does it remove.</strong> Only the selected entries move; nothing else is touched.</span></li>
+                  </ol>
+                </section>
+
+                <section class="card card-padded" aria-labelledby="guardrails-title">
+                  <h2 id="guardrails-title">Built-in guardrails</h2>
+                  <ul class="guardrail-list">
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span><strong>Allowlisted places only.</strong> Ranger never walks arbitrary folders for cleaning.</span></li>
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span><strong>Links and changes are skipped.</strong> Links, hard links and files changed since the preview are refused.</span></li>
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span><strong>Caches have no undo.</strong> Programs rebuild them when needed. User logs are opt-in on macOS.</span></li>
+                  </ul>
+                  <p class="quiet-rule">Not included: personal files, installed apps, or anything outside these categories.</p>
+                </section>
+              </aside>
+            </div>
+
+            <div class="page-footnote">
+              <span>Preview first. Ranger’s cleaning walk never follows a link.</span>
+              <button class="link-btn" type="button" data-nav="activity">Open Activity <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Antivirus ─────────────────────────────────────────────── -->
+        <section class="view view-antivirus" aria-labelledby="antivirus-title">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 id="antivirus-title">Antivirus</h1>
+                <p>Local signature checks and evidence-based findings, without a real-time shield.</p>
+              </div>
+              <div class="page-actions">
+                <button class="btn primary" type="button" data-toast="A real check would start here. This is a design mockup.">
+                  <svg class="icon small" aria-hidden="true"><use href="#i-refresh"></use></svg>Check now
+                </button>
+              </div>
+            </div>
+
+            <section class="scan-summary" aria-label="Last check">
+              <div class="scan-main">
+                <h2>Last check completed 3 minutes ago</h2>
+                <p>Standard account · 8.2 s. Ranger looked at the files, processes, startup items and listening sockets it can see.</p>
+                <div class="scan-facts">
+                  <span>34 rules</span><span class="dot" aria-hidden="true"></span>
+                  <span>47,812 hash signatures</span><span class="dot" aria-hidden="true"></span>
+                  <span>1 file matched</span><span class="dot" aria-hidden="true"></span>
+                  <span>2 findings</span>
+                </div>
+              </div>
+              <div class="scan-side">
+                <span class="badge slate">On-demand only</span>
+                <p>Ranger does not watch in the background. It checks when you ask, and it does not download anything.</p>
+                <p>Some services and other users' sockets need an administrator scan on Windows.</p>
+                <button class="link-btn" type="button" data-toast="On Windows, an administrator scan asks for consent. The elevated copy writes one report and exits; it cannot clean or quarantine.">Run an administrator scan <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+              </div>
+            </section>
+
+            <div class="antivirus-grid">
+              <section class="card" aria-labelledby="findings-title">
+                <div class="card-head">
+                  <h2 id="findings-title">Findings</h2>
+                  <span class="count-plain">2 items · latest check</span>
+                </div>
+                <div class="filter-bar" aria-label="Filter findings">
+                  <button class="filter-chip" type="button" data-finding-filter="all" aria-pressed="true">All <span class="tab-count">2</span></button>
+                  <button class="filter-chip" type="button" data-finding-filter="signature" aria-pressed="false">Signature <span class="tab-count">1</span></button>
+                  <button class="filter-chip" type="button" data-finding-filter="rule" aria-pressed="false">Rule <span class="tab-count">1</span></button>
+                </div>
+
+                <article class="finding" data-kind="signature">
+                  <span class="tone-icon danger"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                  <div>
+                    <div class="finding-meta">
+                      <span class="badge danger">Signature match</span>
+                      <span class="finding-subject">Downloads\eicar.com.txt</span>
+                    </div>
+                    <h3>File matches the EICAR test signature</h3>
+                    <p>The file's hash matches the built-in EICAR test signature. That signature is a harmless test string used to check that scanning works. It is not evidence of malware by itself.</p>
+                    <div class="finding-actions">
+                      <button class="btn secondary small" type="button" data-dialog="signature">Review file</button>
+                      <button class="btn ghost small" type="button" data-toast="A real build would open the containing folder here.">Open folder</button>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="finding" data-kind="rule">
+                  <span class="tone-icon warn"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+                  <div>
+                    <div class="finding-meta">
+                      <span class="badge warn">Notice</span>
+                      <span class="finding-subject">Spotify.exe · Startup folder (user)</span>
+                    </div>
+                    <h3>A startup item is new since your baseline</h3>
+                    <p>This entry was not present when you accepted the baseline on 14 Aug. Likely benign: you installed or updated an application that starts with the session.</p>
+                    <div class="finding-actions">
+                      <button class="btn secondary small" type="button" data-nav="scout" data-scout-tab="startup">Open in Scout</button>
+                      <button class="btn ghost small" type="button" data-toast="This entry was not present when you accepted the baseline. New persistence is worth knowing about even when it is legitimate.">Why this fired</button>
+                    </div>
+                  </div>
+                </article>
+              </section>
+
+              <aside class="stack">
+                <section class="card card-padded" aria-labelledby="definitions-title">
+                  <h2 id="definitions-title">Definitions on this computer</h2>
+                  <p>Local files only. Nothing is downloaded for a check.</p>
+                  <div class="definition-figure"><strong>47,812</strong><span>hash signatures loaded</span></div>
+                  <ul class="plain-list">
+                    <li><span>Hash formats</span><span>ClamAV .hdb and .hsb</span></li>
+                    <li><span>Algorithms</span><span>MD5, SHA-1, SHA-256</span></li>
+                    <li><span>Rule pack</span><span>ranger.core · 12 rules · signed</span></li>
+                    <li><span>Built-in test signature</span><span>EICAR</span></li>
+                  </ul>
+                  <button class="link-btn" type="button" data-toast="The signatures folder is read locally. Ranger never uploads a sample.">Open signatures folder <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+                </section>
+
+                <section class="card card-padded" aria-labelledby="limits-title">
+                  <h2 id="limits-title">What this check cannot do</h2>
+                  <ul class="limits-list">
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span><strong>It is not a real-time shield.</strong> It cannot block a file before it runs.</span></li>
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg><span>A standard account cannot see every service, other users' startup items or their sockets.</span></li>
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>A signature match is a fact about one file, not a diagnosis of the computer.</span></li>
+                  </ul>
+                </section>
+              </aside>
+            </div>
+
+            <div class="page-footnote">
+              <span>Ranger checks on demand, gives no threat score, and makes no network requests.</span>
+              <button class="link-btn" type="button" data-nav="activity">Open Activity <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Scout ─────────────────────────────────────────────────── -->
+        <section class="view view-scout" aria-labelledby="scout-title">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 id="scout-title">Scout</h1>
+                <p>Look closer at what is running, what starts on its own, and what is listening.</p>
+              </div>
+            </div>
+
+            <div class="subtabs">
+              <div class="subtab-list" role="tablist" aria-label="Scout views">
+                <button class="subtab" type="button" role="tab" data-scout-tab="processes" aria-selected="true">Processes <span class="tab-count">282</span></button>
+                <button class="subtab" type="button" role="tab" data-scout-tab="startup" aria-selected="false">Startup <span class="tab-count">132</span></button>
+                <button class="subtab" type="button" role="tab" data-scout-tab="network" aria-selected="false">Network <span class="tab-count">96</span></button>
+                <button class="subtab" type="button" role="tab" data-scout-tab="changes" aria-selected="false">Changes <span class="tab-count">7</span></button>
+              </div>
+              <label class="search-box">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input id="scout-search" type="search" placeholder="Filter processes…" aria-label="Filter this list" autocomplete="off" spellcheck="false">
+              </label>
+            </div>
+
+            <div id="scout-content" aria-live="polite"></div>
+
+            <div class="page-footnote">
+              <span>Scout says when it cannot see something. An empty list is never proof of absence.</span>
+              <button class="link-btn" type="button" data-toast="On Windows, an administrator scan asks for consent. The elevated copy writes one report and exits; it cannot clean or quarantine.">Run an administrator scan <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Activity ──────────────────────────────────────────────── -->
+        <section class="view view-activity" aria-labelledby="activity-title">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 id="activity-title">Activity</h1>
+                <p>What ranger has done, and what it can put back.</p>
+              </div>
+              <div class="page-actions">
+                <button class="btn secondary" type="button" data-toast="A real build would open a save dialog for a JSON report of the current scan.">
+                  <svg class="icon small" aria-hidden="true"><use href="#i-file"></use></svg>Export latest report
+                </button>
+              </div>
+            </div>
+
+            <div class="activity-grid">
+              <div class="activity-stack">
+                <section class="card" aria-labelledby="quarantine-title">
+                  <div class="card-head">
+                    <h2 id="quarantine-title">Quarantine</h2>
+                    <span class="count-plain">1 file</span>
+                  </div>
+                  <div class="quarantine-row">
+                    <span class="tone-icon warn"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+                    <div class="quarantine-copy">
+                      <h3>eicar.com.txt</h3>
+                      <p>Downloads\eicar.com.txt<span class="sep">·</span>68 B<span class="sep">·</span>Quarantined 3 minutes ago</p>
+                    </div>
+                    <div class="quarantine-actions">
+                      <button class="btn secondary small" type="button" data-dialog="restore">Restore</button>
+                      <button class="btn ghost small" type="button" data-toast="Permanent deletion works only inside the quarantine, only by entry id, and asks for the word DELETE. This mockup deletes nothing.">Delete for good…</button>
+                    </div>
+                  </div>
+                  <p class="card-footnote">A restore checks the stored bytes before writing them back. Delete for good exists only here and is never available from a scan result.</p>
+                </section>
+
+                <section class="card" aria-labelledby="recent-title">
+                  <div class="card-head">
+                    <h2 id="recent-title">Recent activity</h2>
+                    <span class="count-plain">This session</span>
+                  </div>
+                  <ol class="timeline-list">
+                    <li class="timeline-row">
+                      <span class="timeline-mark"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+                      <div class="timeline-copy"><strong>Quarantined eicar.com.txt</strong><span>After signature review · recorded before the move</span></div>
+                      <time>3 min ago</time>
+                    </li>
+                    <li class="timeline-row">
+                      <span class="timeline-mark"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                      <div class="timeline-copy"><strong>Standard check finished</strong><span>2 findings · 8.2 s · standard account</span></div>
+                      <time>3 min ago</time>
+                    </li>
+                    <li class="timeline-row">
+                      <span class="timeline-mark"><svg class="icon" aria-hidden="true"><use href="#i-clean"></use></svg></span>
+                      <div class="timeline-copy"><strong>Dry run measured 1.8 GB</strong><span>5 cleanup categories · nothing removed</span></div>
+                      <time>3 min ago</time>
+                    </li>
+                    <li class="timeline-row">
+                      <span class="timeline-mark"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg></span>
+                      <div class="timeline-copy"><strong>Baseline accepted</strong><span>This machine's inventory at that moment</span></div>
+                      <time>14 Aug</time>
+                    </li>
+                    <li class="timeline-row">
+                      <span class="timeline-mark"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+                      <div class="timeline-copy"><strong>Rule pack loaded</strong><span>ranger.core 2026.11.1 · signed</span></div>
+                      <time>14 Aug</time>
+                    </li>
+                  </ol>
+                </section>
+              </div>
+
+              <aside class="activity-stack">
+                <section class="card card-padded" aria-labelledby="reports-title">
+                  <h2 id="reports-title">Reports</h2>
+                  <p>The latest scan as a record you can read, save or hand to somebody else.</p>
+                  <ul class="report-stats">
+                    <li><span>Latest scan</span><strong>Today, 14:42</strong></li>
+                    <li><span>Scope</span><strong>Standard account</strong></li>
+                    <li><span>Findings</span><strong>2</strong></li>
+                  </ul>
+                  <button class="btn secondary small" type="button" data-toast="A real build would open a save dialog for the report JSON. The sample data is not a machine report.">
+                    <svg class="icon small" aria-hidden="true"><use href="#i-file"></use></svg>Export report…
+                  </button>
+                  <p class="quiet-rule">Reports include paths from this computer. Nothing is uploaded.</p>
+                </section>
+
+                <section class="card card-padded" aria-labelledby="journal-title">
+                  <h2 id="journal-title">Journal</h2>
+                  <p>Every action is recorded before it happens and sealed into a hash chain.</p>
+                  <div class="journal-line"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Hash chain verifies</span></div>
+                  <ul class="report-stats">
+                    <li><span>Entries</span><strong>28</strong></li>
+                    <li><span>Last write</span><strong>3 minutes ago</strong></li>
+                  </ul>
+                  <button class="link-btn" type="button" data-toast="The full journal is kept in the data folder. Ranger reads it back and shows any line it could not verify.">View full journal <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+                </section>
+              </aside>
+            </div>
+
+            <div class="page-footnote">
+              <span>Everything in this view stays on this computer.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Settings ──────────────────────────────────────────────── -->
+        <section class="view view-settings" aria-labelledby="settings-title">
+          <div class="page">
+            <div class="page-head">
+              <div>
+                <h1 id="settings-title">Settings</h1>
+                <p>How ranger runs, and what it will not do.</p>
+              </div>
+            </div>
+
+            <div class="settings-grid">
+              <div class="activity-stack">
+                <section class="card card-padded" aria-labelledby="watching-title">
+                  <h2 id="watching-title">Watching</h2>
+                  <p>What ranger looks at while the window is open. Preferences live in settings.json in the data folder.</p>
+                  <div class="setting-row">
+                    <div><strong>Poll running processes every two seconds</strong><span>Notice a process that starts or exits between full scans.</span></div>
+                    <span class="badge slate">On</span>
+                  </div>
+                  <div class="setting-row">
+                    <div><strong>Watch Downloads, Desktop, temp and startup folders</strong><span>Notice new files in the places installers write.</span></div>
+                    <span class="badge slate">On</span>
+                  </div>
+                  <div class="setting-row">
+                    <div><strong>Show the live poll indicator in the top bar</strong><span>A quiet pulse while ranger is looking.</span></div>
+                    <span class="badge slate">Off</span>
+                  </div>
+                </section>
+
+                <section class="card card-padded" aria-labelledby="privacy-title">
+                  <h2 id="privacy-title">Privacy</h2>
+                  <p>Ranger makes no network requests and has no telemetry or account. Everything it saw stays on this machine.</p>
+                  <ul class="settings-list">
+                    <li><span>Data folder</span><strong class="mono">%APPDATA%\ranger</strong></li>
+                    <li><span>Signatures</span><strong class="mono">%APPDATA%\ranger\signatures</strong></li>
+                    <li><span>Network requests</span><strong>None</strong></li>
+                  </ul>
+                  <div class="detail-actions">
+                    <button class="btn secondary small" type="button" data-toast="A real build would open the data folder in the system file manager.">Open data folder</button>
+                    <button class="btn ghost small" type="button" data-toast="The signatures folder is read locally. Nothing is uploaded.">Open signatures folder</button>
+                  </div>
+                </section>
+              </div>
+
+              <aside class="activity-stack">
+                <section class="card card-padded" aria-labelledby="about-title">
+                  <h2 id="about-title">About this build</h2>
+                  <p>ranger 0.1.10 · Rust and egui · no webview. A local cleaner, on-demand checker and computer scout.</p>
+                  <ul class="settings-list">
+                    <li><span>Interface</span><strong>app-core v0.8.0</strong></li>
+                    <li><span>Mode</span><strong>Local only</strong></li>
+                    <li><span>Real-time protection</span><strong>None</strong></li>
+                  </ul>
+                  <p class="quiet-rule">This is an on-demand checker, not a resident antivirus. It will not claim that a computer is clean.</p>
+                </section>
+                <section class="card card-padded" aria-labelledby="storage-title">
+                  <h2 id="storage-title">Scheduled checks</h2>
+                  <p>Routine checks can use the scheduler. Pausing them never blocks a check you ask for.</p>
+                  <ul class="settings-list">
+                    <li><span>Schedule</span><strong>On</strong></li>
+                    <li><span>On battery</span><strong>Wait</strong></li>
+                    <li><span>Next check</span><strong>In 12 minutes</strong></li>
+                  </ul>
+                  <button class="link-btn" type="button" data-toast="The scheduler is part of ranger today. This concept does not change how it works.">Open scheduler settings <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+                </section>
+              </aside>
+            </div>
+
+            <div class="page-footnote">
+              <span>Settings remains as it is in the first pass. The product rules are unchanged.</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ── Signature review dialog ──────────────────────────────────── -->
+  <div class="modal-backdrop" id="modal-signature" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="signature-modal-title">
+      <header class="modal-head">
+        <h2 id="signature-modal-title">Review this signature match</h2>
+        <button class="modal-close" type="button" data-close aria-label="Close">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p>Ranger has not moved this file. A hash match says the bytes are the same as a signature in the local database; it is evidence to check, not a diagnosis of the computer.</p>
+        <dl class="review-facts">
+          <div><dt>File</dt><dd class="mono">C:\Users\alex\Downloads\eicar.com.txt</dd></div>
+          <div><dt>Matched signature</dt><dd>EICAR-Test-File (test string)</dd></div>
+          <div><dt>Why it matched</dt><dd>The file contains the standard 68-byte EICAR test string.</dd></div>
+          <div><dt>SHA-256</dt><dd class="mono">275a021b…f6a6d1c2</dd></div>
+        </dl>
+        <div class="notice-box accent">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+          <p><strong>This test file is harmless.</strong> It is used to check that a scanner can see a signature. Quarantine is still available, but you do not have to treat it as malware.</p>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn secondary" type="button" data-close>Keep the file</button>
+        <button class="btn primary" type="button" data-confirm="Design mockup: the file would move into ranger's quarantine. Nothing happened here.">Quarantine file</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ── Cleanup review dialog ────────────────────────────────────── -->
+  <div class="modal-backdrop" id="modal-clean" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="clean-modal-title">
+      <header class="modal-head">
+        <h2 id="clean-modal-title">Review the cleanup</h2>
+        <button class="modal-close" type="button" data-close aria-label="Close">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p>Ranger will check these items again before it moves anything. The preview can change if a file was just written.</p>
+        <ul class="review-list" id="clean-review-list"></ul>
+        <div class="review-total"><span>Selected total</span><strong id="clean-review-total">1.8 GB</strong></div>
+        <div class="notice-box">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+          <p><strong>Caches have no undo.</strong> Apps rebuild them when needed. Your personal files and installed programs are not part of this cleanup.</p>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <span class="modal-hint">Nothing is removed yet.</span>
+        <button class="btn secondary" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="button" data-confirm="Design mockup: nothing was removed. In the real flow ranger would check the entries again, remove only the selected ones, and journal the result.">Remove selected entries</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ── Restore dialog ───────────────────────────────────────────── -->
+  <div class="modal-backdrop" id="modal-restore" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
+      <header class="modal-head">
+        <h2 id="restore-modal-title">Restore this file?</h2>
+        <button class="modal-close" type="button" data-close aria-label="Close">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p>Ranger checks that the stored bytes still match what it quarantined before writing them back. The file will still be listed in Activity.</p>
+        <dl class="review-facts">
+          <div><dt>File</dt><dd class="mono">eicar.com.txt</dd></div>
+          <div><dt>Original location</dt><dd class="mono">C:\Users\alex\Downloads\eicar.com.txt</dd></div>
+          <div><dt>Size</dt><dd>68 B</dd></div>
+          <div><dt>Quarantined</dt><dd>3 minutes ago</dd></div>
+        </dl>
+        <div class="notice-box">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+          <p>A restore puts a file back in a place software can read again. Continue only if you recognise it and want it there.</p>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn secondary" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="button" data-confirm="Design mockup: restore would verify the stored bytes and put the file back. Nothing happened here.">Restore file</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+    <span id="toast-text"></span>
+  </div>
+
+  <script src="mockup.js"></script>
+</body>
+</html>

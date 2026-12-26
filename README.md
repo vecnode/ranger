@@ -1,48 +1,35 @@
-<div align="center">
+# Ranger
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/vn-ranger-white-512.png">
-  <img src="assets/logo/vn-ranger-512.png" alt="vn-ranger" width="112">
-</picture>
-
-# vn-ranger
-
-**A quiet ranger for your machine.**
+OSS scout and cleaner, local-only, no telemetry, pure Rust
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-3fb950.svg)](LICENSE)
 [![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-dea584.svg?logo=rust&logoColor=white)](#build)
-[![Edition 2024](https://img.shields.io/badge/edition-2024-dea584.svg)](#build)
-[![egui 0.37](https://img.shields.io/badge/UI-egui%200.37-8b5cf6.svg)](https://github.com/emilk/egui)
 [![Platforms](https://img.shields.io/badge/release-Windows%20%C2%B7%20macOS%2FLinux%20from%20source-4c8dff.svg)](#install)
 [![Telemetry: none](https://img.shields.io/badge/telemetry-none-f26a21.svg)](docs/PLAN.md#13-privacy-and-data)
-
-</div>
 
 
 ## Install
 
-**Windows 10/11, 64 bits.** Download `vn-ranger-<version>-windows-x86_64.zip` from the
-[releases](https://github.com/vecnode/vn-ranger/releases), check it against the
-`SHA256SUMS.txt` beside it, and run `vn-ranger.exe`. There is no installer and no
-administrator consent: the data folder is created on the first launch.
+**Windows 10/11, 64 bits.** Download the single zip on the
+[latest release](https://github.com/vecnode/ranger/releases/latest),
+`ranger-<version>-windows-x86_64.zip`, unpack it, and run `ranger.exe`. There is no
+installer and no administrator consent: the data folder is created on the first launch.
+The release carries only that one zip — no per-OS builds, source archive or separate
+checksum file.
 
-**macOS and Linux.** Download `vn-ranger-<version>-source.zip`, unpack it, and run
-`./scripts/run.sh` (or `scripts\run.bat` on Windows). It builds the release binary with
-cargo, so Rust 1.95 or newer is the only prerequisite, and nothing is installed
-system-wide.
-
-The source archive is the tagged tree, not a second build: the folder a person compiles
-is the code the checksums cover.
+**macOS and Linux.** Build from the tagged source with `./scripts/run.sh` (or
+`scripts\run.bat` on Windows). Rust 1.95 or newer is the only prerequisite, and nothing
+is installed system-wide.
 
 ## Build
 
 The workspace uses the same commands as vn-launcher:
 
 ```bash
-cargo run --release -p vn-ranger  # build and run the ranger
-cargo build --release -p vn-ranger # build it without running it
+cargo run --release -p ranger  # build and run the ranger
+cargo build --release -p ranger # build it without running it
 
-cargo run --release -p vn-ranger -- --report report.json   # scan without a window
+cargo run --release -p ranger -- --report report.json   # scan without a window
 
 cargo xtask ci                   # formatting, lints and tests — exactly what CI runs
 cargo xtask fmt-fix              # apply formatting
@@ -72,7 +59,7 @@ cargo xtask test                 # the test suite
 - AGPL-3.0-only — see [LICENSE](LICENSE). Copyright (C) 2026 vecnode. The ranger is
   copyleft: you may run, study, change and share it, and a version you distribute or offer
   over a network must carry its source under the same license. That is deliberate —
-  vn-ranger is not to become a closed product on somebody else's bench. A commercial
+  ranger is not to become a closed product on somebody else's bench. A commercial
   exception is available on request; see [CONTRIBUTING.md](CONTRIBUTING.md) for the CLA
   that keeps that possible, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the
   crate tree and the typefaces that keep their own licenses (MIT, Apache-2.0, BSD, ISC,

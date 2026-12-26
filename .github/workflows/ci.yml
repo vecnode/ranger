@@ -62,7 +62,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: vn-ranger-ci
+          shared-key: ranger-ci
           cache-on-failure: true
 
       # The same command a contributor runs: formatting, the no-network and language

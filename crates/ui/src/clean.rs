@@ -8,11 +8,11 @@
 
 use std::collections::BTreeSet;
 
-use egui::RichText;
+use egui::{Align, Layout, RichText, vec2};
 
 use crate::widgets::Tone;
 use crate::world::{Action, CleanChoice, CleanItem, CleanReport, CleanSurface, World};
-use crate::{fonts, icons, look, widgets};
+use crate::{fonts, icons, look, theme, widgets};
 
 /// What the clean card remembers between frames.
 #[derive(Default)]
@@ -227,22 +227,202 @@ fn list(labels: &[&str]) -> String {
     }
 }
 
-/// The whole card.
-pub(crate) fn card(ui: &mut egui::Ui, world: &World, state: &mut CleanState, actions: &mut Vec<Action>) {
+/// The Clean page: measured, selected, reviewed and only then removed.
+pub(crate) fn page(ui: &mut egui::Ui, world: &World, state: &mut CleanState, actions: &mut Vec<Action>) {
+    let Some(report) = world.clean.as_ref() else {
+        widgets::card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new("Not measured yet")
+                            .size(theme::FIGURE)
+                            .family(fonts::semibold()),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(
+                            "A dry run reads the places ranger is allowed to clean and counts what \
+                             is older than each one's age. It writes nothing: no journal line, and \
+                             no file leaves its place.",
+                        )
+                        .size(theme::BODY_SMALL)
+                        .color(look::muted(ui)),
+                    );
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if world.clean_running {
+                        ui.spinner();
+                    }
+                    if widgets::primary_button_enabled(
+                        ui,
+                        if world.clean_running {
+                            "Counting…"
+                        } else {
+                            "Run a dry run"
+                        },
+                        !world.clean_running,
+                    )
+                    .clicked()
+                    {
+                        actions.push(Action::PreviewClean);
+                    }
+                });
+            });
+        });
+        return;
+    };
+
+    state.begin(report);
+    let found = found(report);
+    let selected = state.totals(report);
+    let categories = report
+        .surfaces
+        .iter()
+        .filter(|surface| !surface.items.is_empty())
+        .count();
+    let mut ask = false;
+    let mut preview = false;
+
     widgets::card(ui, |ui| {
-        header(ui, world, actions);
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                if found.is_empty() {
+                    ui.label(
+                        RichText::new("Nothing old enough to offer")
+                            .size(theme::FIGURE)
+                            .family(fonts::semibold()),
+                    );
+                } else {
+                    ui.label(
+                        RichText::new(format!(
+                            "{} across {} cleanup {}",
+                            vn_core::bytes::format_bytes(found.bytes),
+                            count(categories),
+                            if categories == 1 { "category" } else { "categories" }
+                        ))
+                        .size(theme::FIGURE)
+                        .family(fonts::semibold()),
+                    );
+                }
+                ui.add_space(4.0);
+                let detail = if report.cancelled {
+                    "The last dry run was stopped before it finished, so this list is partial. \
+                     Nothing has been removed."
+                        .to_owned()
+                } else if found.is_empty() {
+                    "The dry run found nothing past its age rules. Nothing has been removed.".to_owned()
+                } else {
+                    format!(
+                        "{} selected, of {}. Latest dry run: nothing has been removed.",
+                        selected.sentence(),
+                        found.sentence()
+                    )
+                };
+                ui.label(
+                    RichText::new(detail)
+                        .size(theme::BODY_SMALL)
+                        .color(look::muted(ui)),
+                );
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if world.clean_running {
+                    ui.spinner();
+                }
+                if widgets::primary_button_enabled(
+                    ui,
+                    &format!("Review selection ({})", selected.entries()),
+                    !selected.is_empty(),
+                )
+                .clicked()
+                {
+                    ask = true;
+                }
+                if widgets::button_enabled(
+                    ui,
+                    if world.clean_running {
+                        "Counting…"
+                    } else {
+                        "Run again"
+                    },
+                    !world.clean_running,
+                )
+                .clicked()
+                {
+                    preview = true;
+                }
+            });
+        });
+    });
+    if preview {
+        actions.push(Action::PreviewClean);
+    }
+    if ask {
+        state.ask();
+    }
+
+    if report.cancelled {
         ui.add_space(8.0);
-        let Some(report) = &world.clean else {
-            widgets::empty(
-                ui,
-                "Nothing has been counted yet",
-                "A dry run walks the folders ranger is allowed to remove from and lists what \
-                 is older than each one's age. It writes nothing: no journal line, and no file \
-                 leaves its place.",
+        widgets::icon_label(
+            ui,
+            icons::Icon::Alert,
+            "The dry run was stopped before it finished, so this list is partial.",
+            Tone::Warn,
+        );
+    }
+
+    ui.add_space(14.0);
+    if ui.available_width() >= 860.0 {
+        let available = ui.available_width();
+        let gap = 14.0;
+        let left = ((available - gap) * 0.64).floor();
+        let right = available - gap - left;
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(vec2(left, 0.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_max_width(left);
+                surface_list(ui, report, state);
+            });
+            ui.add_space(gap);
+            ui.allocate_ui_with_layout(vec2(right, 0.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_max_width(right);
+                clean_sidebar(ui);
+            });
+        });
+    } else {
+        surface_list(ui, report, state);
+        ui.add_space(14.0);
+        clean_sidebar(ui);
+    }
+
+    ui.add_space(10.0);
+    ui.label(
+        RichText::new("Preview first. Ranger's cleaning walk never follows a link.")
+            .size(theme::CAPTION)
+            .color(look::muted(ui)),
+    );
+
+    if state.asking {
+        confirm_dialog(ui, report, &selected, state, actions);
+    }
+}
+
+fn surface_list(ui: &mut egui::Ui, report: &CleanReport, state: &mut CleanState) {
+    widgets::card(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Available to clear")
+                    .size(theme::PAGE_TITLE)
+                    .family(fonts::semibold()),
             );
-            return;
-        };
-        state.begin(report);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    RichText::new("Older entries only")
+                        .size(theme::CAPTION)
+                        .color(look::muted(ui)),
+                );
+            });
+        });
+        ui.add_space(4.0);
+        ui.separator();
         if report.surfaces.is_empty() {
             widgets::empty(
                 ui,
@@ -253,136 +433,99 @@ pub(crate) fn card(ui: &mut egui::Ui, world: &World, state: &mut CleanState, act
             );
             return;
         }
-        body(ui, report, state, actions);
-    });
-}
-
-fn header(ui: &mut egui::Ui, world: &World, actions: &mut Vec<Action>) {
-    ui.horizontal(|ui| {
-        widgets::section(
-            ui,
-            "Clean",
-            None,
-            Some(
-                "Temporary files and caches ranger is allowed to remove from. A dry run lists and \
-                 counts them; nothing moves until you say so.",
-            ),
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if world.clean_running {
-                ui.spinner();
+        for (index, surface) in report.surfaces.iter().enumerate() {
+            if index > 0 {
+                ui.add_space(4.0);
+                ui.separator();
             }
-            let label = if world.clean_running {
-                "Counting…"
-            } else if world.clean.is_some() {
-                "Run again"
-            } else {
-                "Dry run"
-            };
-            if ui
-                .add_enabled(
-                    !world.clean_running,
-                    egui::Button::new(RichText::new(label).size(11.5)),
-                )
-                .on_hover_text(
-                    "Walk the allowlisted folders and count what is past each surface's age. \
-                     This writes nothing.",
-                )
-                .clicked()
-            {
-                actions.push(Action::PreviewClean);
-            }
-        });
+            surface_row(ui, surface, state);
+        }
     });
-}
-
-fn body(ui: &mut egui::Ui, report: &CleanReport, state: &mut CleanState, actions: &mut Vec<Action>) {
-    for surface in &report.surfaces {
-        surface_row(ui, surface, state);
-    }
-    if report.cancelled {
-        widgets::icon_label(
-            ui,
-            icons::Icon::Alert,
-            "The dry run was stopped before it finished, so this list is partial.",
-            Tone::Warn,
-        );
-    }
-    ui.add_space(4.0);
-    footer(ui, report, state, actions);
 }
 
 fn surface_row(ui: &mut egui::Ui, surface: &CleanSurface, state: &mut CleanState) {
-    look::row(ui, |ui| {
-        ui.horizontal(|ui| {
-            let has_items = !surface.items.is_empty();
-            let mut on = state.surface_selected(surface);
-            let check = ui.add_enabled(
-                has_items,
-                egui::Checkbox::new(
-                    &mut on,
-                    RichText::new(&surface.label).size(11.5).family(fonts::semibold()),
-                ),
-            );
-            if check.changed() {
-                state.set_surface(surface, on);
+    let has_items = !surface.items.is_empty();
+    let mut on = state.surface_selected(surface);
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        let check = ui.add_enabled(
+            has_items,
+            egui::Checkbox::new(
+                &mut on,
+                RichText::new(&surface.label)
+                    .size(theme::BODY)
+                    .family(fonts::semibold()),
+            ),
+        );
+        if check.changed() {
+            state.set_surface(surface, on);
+        }
+        if surface.opt_in {
+            widgets::badge(ui, "OFF BY DEFAULT", Tone::Warn);
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if has_items {
+                ui.label(
+                    RichText::new(vn_core::bytes::format_bytes(surface.bytes()))
+                        .size(theme::BODY_SMALL)
+                        .family(fonts::semibold()),
+                );
             }
-            // The list's control sits beside the name it opens, where the eye already is.
-            // Right-aligned it looked like a stray link in the middle of the row, and a row
-            // of five of them read as a column of centred text rather than as controls.
+        });
+    });
+    ui.add_space(2.0);
+    ui.horizontal_top(|ui| {
+        ui.add_space(22.0);
+        ui.vertical(|ui| {
+            ui.label(
+                RichText::new(detail(surface))
+                    .size(theme::CAPTION)
+                    .color(look::muted(ui)),
+            );
             if has_items {
                 let open = state.open.contains(&surface.id);
                 let label = if open {
-                    "Hide".to_owned()
+                    "Hide entries".to_owned()
                 } else {
-                    format!("Show {}", count(surface.entries()))
+                    format!("Show {} entries", count(surface.entries()))
                 };
                 if ui
-                    .add(egui::Button::new(RichText::new(label).size(10.5)).frame(false))
+                    .add(
+                        egui::Button::new(RichText::new(label).size(theme::CAPTION).color(look::accent(ui)))
+                            .frame(false)
+                            .min_size(vec2(0.0, 24.0)),
+                    )
                     .clicked()
                 {
                     state.toggle_open(&surface.id);
                 }
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if surface.opt_in {
-                    widgets::badge(ui, "off by default", Tone::Warn);
-                }
-            });
         });
-        ui.add_space(2.0);
-        ui.label(RichText::new(detail(surface)).size(10.5).color(look::muted(ui)));
-        let kept = surface.kept_sentence();
-        if !kept.is_empty() {
-            ui.label(RichText::new(kept).size(10.0).color(look::muted(ui)));
-        }
-        if state.open.contains(&surface.id) {
-            ui.add_space(4.0);
-            entries(ui, surface, state);
-        }
     });
+    if state.open.contains(&surface.id) {
+        ui.add_space(4.0);
+        entries(ui, surface, state);
+    }
 }
 
-/// One surface's totals in a sentence, including the reason it has nothing to offer.
 fn detail(surface: &CleanSurface) -> String {
     if surface.items.is_empty() {
         return "Nothing here is old enough to offer.".to_owned();
     }
-    let folders = plural(surface.roots, "folder", "folders");
-    let files = plural(
-        surface.items.iter().filter(|item| !item.is_dir).count(),
-        "file",
-        "files",
-    );
-    let folders_found = surface.items.iter().filter(|item| item.is_dir).count();
+    let files = surface.items.iter().filter(|item| !item.is_dir).count();
+    let folders = surface.items.iter().filter(|item| item.is_dir).count();
     let mut line = format!(
-        "{files} · {} in {folders}",
-        vn_core::bytes::format_bytes(surface.bytes())
+        "{} · {} in {} {}",
+        plural(files, "file", "files"),
+        vn_core::bytes::format_bytes(surface.bytes()),
+        count(surface.roots),
+        if surface.roots == 1 { "folder" } else { "folders" }
     );
-    if folders_found > 0 {
+    if folders > 0 {
         line.push_str(&format!(
-            " · {} empty",
-            plural(folders_found, "folder", "folders")
+            " · {} empty {}",
+            count(folders),
+            if folders == 1 { "folder" } else { "folders" }
         ));
     }
     let kept = surface.kept_sentence();
@@ -393,12 +536,11 @@ fn detail(surface: &CleanSurface) -> String {
 }
 
 fn entries(ui: &mut egui::Ui, surface: &CleanSurface, state: &mut CleanState) {
-    // A uniform row height is what lets the list stay scrollable when a cache holds ten
-    // thousand files: only the rows in view are built.
-    const ROW_HEIGHT: f32 = 17.0;
+    /// A uniform height keeps a long cache cheap to draw: only visible rows are built.
+    const ROW_HEIGHT: f32 = 20.0;
     egui::ScrollArea::vertical()
         .id_salt(("clean-entries", surface.id.as_str()))
-        .max_height(176.0)
+        .max_height(188.0)
         .auto_shrink([false, true])
         .show_rows(ui, ROW_HEIGHT, surface.items.len(), |ui, range| {
             for index in range {
@@ -418,53 +560,101 @@ fn item_row(ui: &mut egui::Ui, item: &CleanItem, state: &mut CleanState) {
         }
         let width = (ui.available_width() - 76.0).max(80.0);
         ui.add_sized(
-            [width, 15.0],
-            egui::Label::new(RichText::new(&item.path).size(10.0).monospace()).truncate(),
+            [width, 17.0],
+            egui::Label::new(RichText::new(&item.path).size(theme::CAPTION).monospace()).truncate(),
         );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let text = if item.is_dir {
                 "empty folder".to_owned()
             } else {
                 vn_core::bytes::format_bytes(item.bytes)
             };
-            ui.label(RichText::new(text).size(10.0).color(look::muted(ui)));
+            ui.label(RichText::new(text).size(theme::CAPTION).color(look::muted(ui)));
         });
     });
 }
 
-fn footer(ui: &mut egui::Ui, report: &CleanReport, state: &mut CleanState, actions: &mut Vec<Action>) {
-    let selected = state.totals(report);
-    let found = found(report);
-    if state.asking {
-        confirm(ui, report, &selected, state, actions);
-        return;
-    }
-    ui.horizontal(|ui| {
-        let line = if found.is_empty() {
-            "Nothing is old enough to offer on this machine yet.".to_owned()
-        } else if selected.is_empty() {
-            format!("Nothing is selected, of {} found.", found.sentence())
-        } else {
-            format!("{} selected, of {} found.", selected.sentence(), found.sentence())
-        };
-        ui.label(RichText::new(line).size(11.0).color(look::muted(ui)));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .add_enabled(
-                    !selected.is_empty(),
-                    egui::Button::new(RichText::new("Remove selected…").size(11.5)),
-                )
-                .on_hover_text("Ask once, naming what would go.")
-                .clicked()
-            {
-                state.ask();
-            }
-        });
+fn clean_sidebar(ui: &mut egui::Ui) {
+    widgets::card(ui, |ui| {
+        ui.label(
+            RichText::new("What happens next")
+                .size(theme::PAGE_TITLE)
+                .family(fonts::semibold()),
+        );
+        ui.add_space(8.0);
+        for (number, text) in [
+            (
+                "1",
+                "Ranger refreshes the preview. Sizes, ages and links are checked again.",
+            ),
+            (
+                "2",
+                "You confirm the exact list. Every entry has a path and a size.",
+            ),
+            (
+                "3",
+                "Only then does it remove. Only the selected entries move; nothing else is touched.",
+            ),
+        ] {
+            ui.horizontal_top(|ui| {
+                ui.label(
+                    RichText::new(number)
+                        .size(theme::CAPTION)
+                        .family(fonts::semibold())
+                        .color(look::accent(ui)),
+                );
+                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(text)
+                            .size(theme::BODY_SMALL)
+                            .color(look::palette(ui).text_2),
+                    )
+                    .wrap(),
+                );
+            });
+            ui.add_space(8.0);
+        }
+    });
+    ui.add_space(12.0);
+    widgets::card(ui, |ui| {
+        ui.label(
+            RichText::new("Built-in guardrails")
+                .size(theme::PAGE_TITLE)
+                .family(fonts::semibold()),
+        );
+        ui.add_space(8.0);
+        for line in [
+            "Allowlisted places only. Ranger never walks arbitrary folders for cleaning.",
+            "Links and changes are skipped. Symlinks, hard links and files changed since the preview are refused.",
+            "Caches have no undo. Programs rebuild them when needed. User logs are opt-in on macOS.",
+        ] {
+            ui.horizontal_top(|ui| {
+                icons::inline(ui, icons::Icon::Check, 14.0, look::muted(ui));
+                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(line)
+                            .size(theme::BODY_SMALL)
+                            .color(look::palette(ui).text_2),
+                    )
+                    .wrap(),
+                );
+            });
+            ui.add_space(7.0);
+        }
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(
+                "Not included: personal files, installed apps, or anything outside these categories.",
+            )
+            .size(theme::CAPTION)
+            .color(look::muted(ui)),
+        );
     });
 }
 
-/// The one confirmation, naming the totals and the surfaces they come from.
-fn confirm(
+fn confirm_dialog(
     ui: &mut egui::Ui,
     report: &CleanReport,
     totals: &Totals,
@@ -472,46 +662,83 @@ fn confirm(
     actions: &mut Vec<Action>,
 ) {
     let labels = state.labels(report);
-    look::row(ui, |ui| {
+    let mut remove = false;
+    let mut cancel = false;
+    let (_, open) = crate::dialog(ui.ctx(), "Review the cleanup", 520.0, |ui| {
         ui.label(
             RichText::new(format!("Remove {} from {}?", totals.sentence(), list(&labels)))
-                .size(12.0)
+                .size(theme::BODY)
                 .family(fonts::semibold()),
         );
-        ui.add_space(2.0);
+        ui.add_space(4.0);
         ui.label(
             RichText::new(
-                "Every entry is checked again first: one that changed, vanished or became a \
-                 link since the dry run is skipped and counted. The act is written to the \
-                 journal before it starts.",
+                "Every entry is checked again first. One that changed, vanished or became a link \
+                 since the dry run is skipped and counted. The act is written to the journal \
+                 before it starts.",
             )
-            .size(10.5)
+            .size(theme::CAPTION)
             .color(look::muted(ui)),
         );
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            if ui
-                .add(
-                    egui::Button::new(
-                        RichText::new(format!("Remove {}", plural(totals.entries(), "entry", "entries")))
-                            .size(11.5),
-                    )
-                    .fill(look::danger(ui)),
-                )
-                .on_hover_text("There is no undo for a cache entry. A program rebuilds it.")
-                .clicked()
-            {
-                actions.push(Action::CleanSelected(state.choices(report)));
-                state.asking = false;
+        ui.add_space(8.0);
+        for surface in &report.surfaces {
+            let bytes: u64 = surface
+                .items
+                .iter()
+                .filter(|item| state.is_selected(&item.path))
+                .map(|item| item.bytes)
+                .sum();
+            if bytes == 0 && !surface.items.iter().any(|item| state.is_selected(&item.path)) {
+                continue;
             }
-            if ui
-                .add(egui::Button::new(RichText::new("Cancel").size(11.5)).frame(false))
-                .clicked()
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(&surface.label)
+                        .size(theme::BODY_SMALL)
+                        .color(look::palette(ui).text),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(vn_core::bytes::format_bytes(bytes))
+                            .size(theme::BODY_SMALL)
+                            .color(look::muted(ui)),
+                    );
+                });
+            });
+        }
+        ui.add_space(8.0);
+        ui.label(
+            RichText::new(
+                "Caches have no undo. Apps rebuild them when needed. Your personal files and \
+                 installed programs are not part of this cleanup.",
+            )
+            .size(theme::CAPTION)
+            .color(look::muted(ui)),
+        );
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            if widgets::button(ui, "Cancel").clicked() {
+                cancel = true;
+            }
+            if widgets::button_with(
+                ui,
+                widgets::ButtonKind::Danger,
+                None,
+                &format!("Remove {}", plural(totals.entries(), "entry", "entries")),
+                true,
+            )
+            .clicked()
             {
-                state.asking = false;
+                remove = true;
             }
         });
     });
+    if remove {
+        actions.push(Action::CleanSelected(state.choices(report)));
+        state.asking = false;
+    } else if cancel || !open {
+        state.asking = false;
+    }
 }
 
 #[cfg(test)]

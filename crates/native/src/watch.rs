@@ -48,7 +48,7 @@ pub fn start(roots: &[PathBuf], sender: Sender<WatchEvent>) -> Result<Started, S
         let event = match result {
             Ok(event) => event,
             Err(error) => {
-                log::debug!("vn-ranger watcher: {error}");
+                log::debug!("ranger watcher: {error}");
                 return;
             }
         };
@@ -99,8 +99,7 @@ mod tests {
     #[test]
     fn a_missing_folder_is_reported_rather_than_ignored() {
         let (sender, _receiver) = std::sync::mpsc::channel();
-        let missing =
-            std::env::temp_dir().join(format!("vn-ranger-missing-{}-{}", std::process::id(), "watch"));
+        let missing = std::env::temp_dir().join(format!("ranger-missing-{}-{}", std::process::id(), "watch"));
         let result = start(&[missing], sender);
         assert!(result.is_err(), "a folder that does not exist is not watched");
     }

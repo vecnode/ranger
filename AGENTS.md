@@ -1,11 +1,15 @@
 # AGENTS.md — guide for contributors and AI agents
 
-vn-ranger is a resident, local-only system ranger: it inventories what runs on a
+ranger is a resident, local-only system ranger: it inventories what runs on a
 machine, explains what is unusual, remembers a baseline, and — later, and carefully —
 quarantines and cleans. It is written in **Rust only**: a native egui/eframe
 application, with **no Tauri, Electron, webview or JavaScript build step**.
 
-**Status:** v0.1.10 is the port onto the shared foundation, `vn-core` v0.3.5: the window's
+**Status:** v0.2.0 is on the shared foundation `app-core` v0.8.0 after the ranger
+revamp: six rail destinations (Home, Clean, Antivirus, Scout, Activity, Settings), the
+Scout and Antivirus tabs, a dark-first palette, and the package and binary name `ranger`
+in the repository `vecnode/ranger`. The interface contract is [`docs/UI.md`](docs/UI.md)
+and the record is [`docs/PLAN-REVAMP.md`](docs/PLAN-REVAMP.md). Earlier the window's
 chrome and kit, the folders, the instance lock, the battery, the atomic replace, the
 autostart entry, time and the scan interval, the hex pattern engine and the executable
 header are the suite's. [`docs/PORT-NOTES.md`](docs/PORT-NOTES.md) records what was deleted,
@@ -173,7 +177,7 @@ The one exception to "never elevate" is a named operation the person asks for:
 
 - The window is unelevated. **Run an administrator scan** opens a consent screen.
 - The operating system asks for consent (UAC on Windows). Nothing is bypassed.
-- A second, short-lived copy runs `vn-ranger --elevated-scan <file>`, writes one
+- A second, short-lived copy runs `ranger --elevated-scan <file>`, writes one
   snapshot and exits. No service, no driver, no standing privilege.
 - The elevated copy cannot delete, quarantine or change configuration. If a future
   action needs that, it gets its own named operation, consent screen and journal entry.
@@ -186,7 +190,7 @@ helper that stays alive after its report is written.
 
 The workspace forbids it. If a platform API seems to need it, the binding belongs
 behind a safe, reviewed crate — or the feature waits. The safe wrappers in use are
-`winreg`, `netstat2`, `is_elevated`, `runas`, `cap-std` and `ksni`; each is a
+`winreg`, `netstat2`, `runas`, `cap-std` and `ksni`; each is a
 dependency, not a licence to write `unsafe` here.
 
 ## 3. Commands
@@ -346,8 +350,8 @@ the build resolves, which terms apply.
   `tray-icon` (MIT OR Apache-2.0) for one menu API on three platforms, and its `ksni`
   backend, which speaks StatusNotifierItem through the pure-Rust `zbus` and needs no
   toolkit installed on the user's machine.
-- OS access goes through a safe wrapper (`winreg`, `netstat2`, `is_elevated`, `runas`,
-  `sysinfo`, `plist`, `cap-std`), never through a hand-written FFI block.
+- OS access goes through a safe wrapper (`winreg`, `netstat2`, `runas`, `sysinfo`,
+  `cap-std`, or the suite's `vn-platform`), never through a hand-written FFI block.
 - **The action path's dependency is `cap-std`**, and it is not negotiable for
   convenience: it is what makes a traversal bug unrepresentable. **Signatures use
   `minisign-verify`**, one zero-dependency primitive for packs now and archives at 0.2.0.
@@ -361,11 +365,11 @@ the build resolves, which terms apply.
 Follow `docs/RELEASES.md`. The short version:
 
 - tag `vX.Y.Z`, release from the tag, non-draft;
-- Windows x86_64 only: `vn-ranger-<version>-windows-x86_64.zip`, one top-level directory;
-- `vn-ranger-<version>-source.zip`, the tagged tree with `scripts/run.sh` and
-  `scripts/run.bat`, for macOS and Linux;
-- `SHA256SUMS.txt` generated after every build;
-- never replace an asset on a published tag.
+- one Windows x86_64 zip per release: `ranger-<version>-windows-x86_64.zip`, with one
+  top-level directory (`ranger.exe`, `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md`);
+- no prebuilt macOS/Linux binaries, no source archive asset and no separate checksum
+  asset; those platforms build from the tagged source with `scripts/run.sh`;
+- a published tag is never moved; the zip keeps the same name on a rerun.
 
 Ranger does not update itself. vn-launcher does.
 

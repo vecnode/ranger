@@ -50,7 +50,7 @@ impl Command {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Self::Open => "Open vn-ranger",
+            Self::Open => "Open ranger",
             Self::ScanNow => "Scan now",
             Self::Pause => "Pause for an hour",
             Self::Quit => "Quit",
@@ -124,7 +124,7 @@ impl Tray {
             // The menu is the whole interface, so a left click is the menu rather than a
             // second, undocumented way to open the window.
             .with_menu_on_left_click(true)
-            .with_tooltip("vn-ranger · a quiet ranger for your machine")
+            .with_tooltip("ranger · a quiet ranger for your machine")
             .with_icon(icon)
             .build()
             .map_err(|error| format!("the tray icon could not be created: {error}"))?;
@@ -170,7 +170,7 @@ mod tests {
         let labels: Vec<&str> = Command::ALL.iter().map(|command| command.label()).collect();
         assert_eq!(
             labels,
-            vec!["Open vn-ranger", "Scan now", "Pause for an hour", "Quit"]
+            vec!["Open ranger", "Scan now", "Pause for an hour", "Quit"]
         );
     }
 

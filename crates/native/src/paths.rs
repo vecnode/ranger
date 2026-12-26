@@ -20,13 +20,13 @@ use vn_platform::paths::Paths;
 /// profile beside their daily one. The value must be an absolute path; a relative one is
 /// refused, because a data directory that moves with the working directory is how a
 /// "portable" tool ends up writing into whatever folder launched it.
-pub const DATA_DIR_ENV: &str = "VN_RANGER_DATA_DIR";
+pub const DATA_DIR_ENV: &str = "RANGER_DATA_DIR";
 
 /// The name the platform's folders are built from.
-const APP: &str = "vn-ranger";
+const APP: &str = "ranger";
 
 /// The prefix of the override variable, as `vn_platform::paths` spells it.
-const ENV_PREFIX: &str = "VN_RANGER";
+const ENV_PREFIX: &str = "RANGER";
 
 /// The folders ranger owns, resolved once at the first call.
 fn paths() -> &'static Paths {
@@ -36,8 +36,8 @@ fn paths() -> &'static Paths {
             // A refused override or a machine with no home folder is not a reason to have
             // no data directory; it is a reason to say where the files went. The window
             // shows `data_dir_note` for exactly this.
-            log::warn!("vn-ranger: {error}; using a folder under the temporary directory");
-            Paths::under(APP, std::env::temp_dir().join("vn-ranger-data"))
+            log::warn!("ranger: {error}; using a folder under the temporary directory");
+            Paths::under(APP, std::env::temp_dir().join("ranger-data"))
         })
     })
 }
@@ -45,7 +45,7 @@ fn paths() -> &'static Paths {
 /// The application's data directory.
 ///
 /// On Windows this is under `%APPDATA%`, on macOS under `Application Support`, and on
-/// Linux under `$XDG_DATA_HOME` or `~/.local/share`. `VN_RANGER_DATA_DIR`, when it holds
+/// Linux under `$XDG_DATA_HOME` or `~/.local/share`. `RANGER_DATA_DIR`, when it holds
 /// an absolute path, replaces all three.
 #[must_use]
 pub fn data_dir() -> PathBuf {
@@ -193,7 +193,7 @@ pub fn writable(directory: &Path) -> bool {
 #[must_use]
 pub fn report_path(extension: &str) -> PathBuf {
     reports_dir().join(format!(
-        "vn-ranger-{}.{}",
+        "ranger-{}.{}",
         crate::now_unix(),
         extension.trim_start_matches('.')
     ))

@@ -6,12 +6,11 @@
 //! again before it acts, because a confirmation that only the interface enforces is a
 //! suggestion.
 
-use egui::RichText;
+use egui::{Align, Layout, RichText, vec2};
 
-use crate::clean::CleanState;
 use crate::widgets::Tone;
 use crate::world::{Action, JournalRow, QuarantineRow, World};
-use crate::{fonts, icons, look, widgets};
+use crate::{fonts, icons, look, theme, widgets};
 
 /// The word a person types to delete a quarantined file for good.
 pub(crate) const DELETE_WORD: &str = "DELETE";
@@ -40,17 +39,9 @@ impl PurgeAsk {
 
 /// The whole view.
 ///
-/// Three cards in the order a person needs them: what ranger could remove (dry run only),
-/// what it has already moved aside, and what it has recorded.
-pub(crate) fn view(
-    ui: &mut egui::Ui,
-    world: &World,
-    ask: &mut PurgeAsk,
-    clean: &mut CleanState,
-    actions: &mut Vec<Action>,
-) {
-    crate::clean::card(ui, world, clean, actions);
-    ui.add_space(14.0);
+/// Two cards: what ranger has moved aside and what it has recorded. Cleaning has its own
+/// page now, so this record no longer carries a third copy of the dry run.
+pub(crate) fn view(ui: &mut egui::Ui, world: &World, ask: &mut PurgeAsk, actions: &mut Vec<Action>) {
     quarantine(ui, world, ask, actions);
     ui.add_space(14.0);
     journal(ui, world);
@@ -59,11 +50,11 @@ pub(crate) fn view(
 fn quarantine(ui: &mut egui::Ui, world: &World, ask: &mut PurgeAsk, actions: &mut Vec<Action>) {
     widgets::card(ui, |ui| {
         ui.horizontal(|ui| {
-            widgets::section(
-                ui,
-                "Quarantine",
-                None,
-                Some("Files ranger moved out of the way. A restore checks the bytes before it writes."),
+            ui.label(
+                RichText::new("Quarantine")
+                    .size(theme::SECTION_TITLE)
+                    .strong()
+                    .color(look::palette(ui).text),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
@@ -75,7 +66,19 @@ fn quarantine(ui: &mut egui::Ui, world: &World, ask: &mut PurgeAsk, actions: &mu
                 }
             });
         });
-        ui.add_space(8.0);
+        ui.add(
+            egui::Label::new(
+                RichText::new(
+                    "Files ranger moved out of the way. A restore checks the bytes before it writes.",
+                )
+                .size(theme::BODY)
+                .color(look::palette(ui).text_2),
+            )
+            .wrap(),
+        );
+        ui.add_space(10.0);
+        ui.separator();
+        ui.add_space(10.0);
         if world.quarantine.is_empty() {
             widgets::empty(
                 ui,
@@ -93,8 +96,10 @@ fn quarantine(ui: &mut egui::Ui, world: &World, ask: &mut PurgeAsk, actions: &mu
 
 fn row_line(ui: &mut egui::Ui, row: &QuarantineRow, ask: &mut PurgeAsk, actions: &mut Vec<Action>) {
     look::row(ui, |ui| {
+        let width = (ui.available_width() - 232.0).max(180.0);
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
+            ui.allocate_ui_with_layout(vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_max_width(width);
                 ui.label(
                     RichText::new(&row.original_path)
                         .size(12.0)
@@ -239,49 +244,62 @@ fn journal(ui: &mut egui::Ui, world: &World) {
 }
 
 fn journal_line(ui: &mut egui::Ui, row: &JournalRow) {
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(format!("#{}", row.seq))
-                .size(10.5)
-                .monospace()
-                .color(look::muted(ui)),
-        );
-        let colour = if row.interrupted || row.kind == "error" {
-            look::warn(ui)
-        } else {
-            look::muted(ui)
-        };
-        ui.label(RichText::new(&row.at_label).size(10.5).color(colour));
-        let kind = match row.action {
-            Some(action) => format!("{} · {action}", row.kind),
-            None => row.kind.to_owned(),
-        };
-        ui.label(
-            RichText::new(kind)
-                .size(10.5)
-                .family(fonts::semibold())
-                .color(if row.interrupted {
-                    look::warn(ui)
-                } else {
-                    ui.visuals().text_color()
-                }),
-        );
-        ui.label(
-            RichText::new(&row.subject)
-                .size(11.0)
-                .color(ui.visuals().text_color()),
-        );
-        if !row.detail.is_empty() {
-            ui.label(RichText::new(&row.detail).size(10.5).color(look::muted(ui)));
-        }
-        if row.interrupted {
+    ui.vertical(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(
-                RichText::new("no result was recorded")
-                    .size(10.5)
-                    .color(look::warn(ui)),
+                RichText::new(format!("#{}", row.seq))
+                    .size(theme::CAPTION)
+                    .monospace()
+                    .color(look::muted(ui)),
+            );
+            let colour = if row.interrupted || row.kind == "error" {
+                look::warn(ui)
+            } else {
+                look::muted(ui)
+            };
+            ui.label(RichText::new(&row.at_label).size(theme::CAPTION).color(colour));
+            let kind = match row.action {
+                Some(action) => format!("{} · {action}", row.kind),
+                None => row.kind.to_owned(),
+            };
+            ui.label(
+                RichText::new(kind)
+                    .size(theme::CAPTION)
+                    .family(fonts::semibold())
+                    .color(if row.interrupted {
+                        look::warn(ui)
+                    } else {
+                        ui.visuals().text_color()
+                    }),
+            );
+            ui.add(
+                egui::Label::new(
+                    RichText::new(&row.subject)
+                        .size(theme::CAPTION)
+                        .color(ui.visuals().text_color()),
+                )
+                .truncate(),
+            );
+            if row.interrupted {
+                ui.label(
+                    RichText::new("no result was recorded")
+                        .size(theme::CAPTION)
+                        .color(look::warn(ui)),
+                );
+            }
+        });
+        if !row.detail.is_empty() {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(&row.detail)
+                        .size(theme::CAPTION)
+                        .color(look::muted(ui)),
+                )
+                .wrap(),
             );
         }
     });
+    ui.add_space(2.0);
 }
 
 #[cfg(test)]

@@ -93,7 +93,7 @@ pub fn write(
     // The manifest is written last and lists everything above it, so that checking the folder
     // is one command against one file.
     let mut manifest = String::from(
-        "# vn-ranger triage export\n\
+        "# ranger triage export\n\
          # sha256, bytes, name\n",
     );
     for file in &files {
@@ -132,7 +132,7 @@ fn write_one(folder: &Path, name: &str, bytes: &[u8]) -> std::io::Result<File> {
 /// from the collectors' own statuses, and the sentence that a clean result is a statement
 /// about a database rather than about the machine.
 fn readme(snapshot: &Snapshot, findings: &[Finding]) -> String {
-    let mut out = String::from("# vn-ranger triage export\n\n");
+    let mut out = String::from("# ranger triage export\n\n");
     out.push_str(&format!(
         "Host: {} {} ({})\n\nTaken: {}\n\nScan: {} · {} processes · {} startup items · {} \
          listeners · {} connections · {} packages · {} agent configurations\n\n",

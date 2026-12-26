@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn a_folder_that_cannot_be_listed_says_that_rather_than_returning_no_tasks() {
-        let missing = Path::new(r"C:\vn-ranger\no such folder");
+        let missing = Path::new(r"C:\ranger\no such folder");
         let reason = probe(missing).unwrap_err();
         assert!(reason.contains("could not be listed"), "{reason}");
     }

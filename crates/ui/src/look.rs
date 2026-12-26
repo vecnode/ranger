@@ -15,26 +15,26 @@ use egui::{Color32, Ui};
 use crate::theme::{self, Accent, Brand, Geometry, Mark, Palette};
 use crate::widgets;
 
-/// vn-ranger's identity.
+/// ranger's identity.
 ///
-/// The tagline is the sentence the top bar has always carried. The accent and the mark are
-/// the suite's ember — the colour inside ranger's crystal — and the geometry is the window the
-/// application was measured against: a 248-point rail, a 58-point top bar, and 32-point rows.
+/// The tagline names the three jobs. The accent and the mark are the suite's ember — the
+/// colour inside ranger's crystal — and the geometry is the app-core v0.8.0 window: a
+/// 264-point rail, a 58-point top bar, and a 1400 × 900 starting window.
 pub const BRAND: Brand = Brand {
-    name: "vn-ranger",
-    tagline: "A quiet ranger for your machine.",
+    name: "ranger",
+    tagline: "Cleaner, checker and scout.",
     accent: Accent::EMBER,
     mark: Mark::EMBER,
     geometry: Geometry {
-        radius: 10,
-        radius_small: 6,
-        sidebar_width: 248.0,
+        radius: 6,
+        radius_small: 4,
+        sidebar_width: 264.0,
         content_margin: 20.0,
         content_max_width: 1_440.0,
-        window_start: [1_240.0, 820.0],
-        window_min: [980.0, 700.0],
+        window_start: [1_400.0, 900.0],
+        window_min: [980.0, 740.0],
         top_bar: 58.0,
-        rail_row: 32.0,
+        rail_row: 44.0,
         rail_foot: 64.0,
     },
 };
@@ -130,8 +130,8 @@ mod tests {
 
     #[test]
     fn the_brand_names_the_application_and_keeps_its_sentence() {
-        assert_eq!(BRAND.name, "vn-ranger");
-        assert_eq!(BRAND.tagline, "A quiet ranger for your machine.");
+        assert_eq!(BRAND.name, "ranger");
+        assert_eq!(BRAND.tagline, "Cleaner, checker and scout.");
     }
 
     #[test]
@@ -143,8 +143,8 @@ mod tests {
 
     #[test]
     fn the_geometry_is_the_window_the_application_was_measured_against() {
-        assert_eq!(BRAND.geometry.sidebar_width, 248.0);
+        assert_eq!(BRAND.geometry.sidebar_width, 264.0);
         assert_eq!(BRAND.geometry.top_bar, 58.0);
-        assert_eq!(BRAND.geometry.window_min, [980.0, 700.0]);
+        assert_eq!(BRAND.geometry.window_min, [980.0, 740.0]);
     }
 }

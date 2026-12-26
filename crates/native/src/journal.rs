@@ -392,7 +392,7 @@ fn open_for_append(path: &Path) -> io::Result<File> {
 /// act on the second one. It writes one empty file with a name of its own and removes it.
 #[must_use]
 pub fn folder_is_writable(folder: &Path) -> bool {
-    let probe = folder.join(format!(".vn-ranger-write-probe-{}", std::process::id()));
+    let probe = folder.join(format!(".ranger-write-probe-{}", std::process::id()));
     let writable = std::fs::write(&probe, b"").is_ok();
     let _ = std::fs::remove_file(&probe);
     writable
@@ -414,7 +414,7 @@ fn diagnose(path: &Path, error: io::Error) -> io::Error {
             format!(
                 "{error} at {subject}: ranger could not create a test file in {} either, so this \
                  program is not allowed to write in that folder. A security program, a folder \
-                 policy, or a sandbox around the process all look like this. VN_RANGER_DATA_DIR \
+                 policy, or a sandbox around the process all look like this. RANGER_DATA_DIR \
                  points ranger at a folder it may write to.",
                 folder.display()
             ),
@@ -741,7 +741,7 @@ mod tests {
             refused.contains("not allowed to write in that folder"),
             "{refused}"
         );
-        assert!(refused.contains("VN_RANGER_DATA_DIR"), "{refused}");
+        assert!(refused.contains("RANGER_DATA_DIR"), "{refused}");
         // Anything that is not a permission refusal is passed through untouched. The
         // assertion is about the error's identity, not its wording: `32` is a sharing
         // violation on Windows and a broken pipe on Unix, so a test that spells one

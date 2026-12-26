@@ -449,8 +449,7 @@ mod tests {
     fn signed_pack(directory: &std::path::Path, name: &str, version: &str) -> (Keys, PathBuf) {
         let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
         let body = pack_text(version, "test.rule-one");
-        let signature =
-            minisign::sign(None, &pair.sk, body.as_bytes(), Some("vn-ranger test"), None).unwrap();
+        let signature = minisign::sign(None, &pair.sk, body.as_bytes(), Some("ranger test"), None).unwrap();
         let path = directory.join(format!("{name}.json"));
         std::fs::write(&path, &body).unwrap();
         std::fs::write(path.with_extension(SIGNATURE_EXTENSION), signature.to_string()).unwrap();

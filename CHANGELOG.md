@@ -4,6 +4,21 @@ All notable changes to ranger are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-27
+
+Source-only distribution: the release is the repository archive, and people compile it
+themselves.
+
+### Changed
+
+- **A release is the repository archive.** The README's Install section is removed: there
+  is no prebuilt binary to download. GitHub's own Source code (zip) and Source code
+  (tar.gz) archives are the download; build with `cargo build --release` (Rust 1.95 or
+  newer).
+- **GitHub Actions only publishes the release entry.** It creates or re-titles the
+  release for a `v*` tag — title `X.Y.Z`, marked latest — and checks out or compiles
+  nothing. No custom asset is uploaded.
+
 ## [0.2.0] - 2026-12-26
 
 The ranger revamp, the move to app-core v0.8.0, the rename from vn-ranger and the
@@ -747,6 +762,7 @@ vocabulary, one evidence ledger, and a size budget that pays for them.
 - vn-launcher cannot install the release until its own install path ships; ranger is
   built to the contract now.
 
+[0.2.1]: https://github.com/vecnode/ranger/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/vecnode/ranger/compare/v0.1.9...v0.2.0
 [0.1.7]: https://github.com/vecnode/ranger/releases/tag/v0.1.7
 [0.1.6]: https://github.com/vecnode/ranger/releases/tag/v0.1.6

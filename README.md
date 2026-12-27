@@ -4,24 +4,14 @@ OSS scout and cleaner, local-only, no telemetry, pure Rust
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-3fb950.svg)](LICENSE)
 [![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-dea584.svg?logo=rust&logoColor=white)](#build)
-[![Platforms](https://img.shields.io/badge/release-Windows%20%C2%B7%20macOS%2FLinux%20from%20source-4c8dff.svg)](#install)
+[![Platforms](https://img.shields.io/badge/release-Windows%20%C2%B7%20macOS%2FLinux%20from%20source-4c8dff.svg)](#build)
 [![Telemetry: none](https://img.shields.io/badge/telemetry-none-f26a21.svg)](docs/PLAN.md#13-privacy-and-data)
 
-
-## Install
-
-**Windows 10/11, 64 bits.** Download the single zip on the
-[latest release](https://github.com/vecnode/ranger/releases/latest),
-`ranger-<version>-windows-x86_64.zip`, unpack it, and run `ranger.exe`. There is no
-installer and no administrator consent: the data folder is created on the first launch.
-The release carries only that one zip — no per-OS builds, source archive or separate
-checksum file.
-
-**macOS and Linux.** Build from the tagged source with `./scripts/run.sh` (or
-`scripts\run.bat` on Windows). Rust 1.95 or newer is the only prerequisite, and nothing
-is installed system-wide.
-
 ## Build
+
+ranger is built from source. A release is the tagged repository archive — there is no
+prebuilt binary to download. Rust 1.95 or newer is the only prerequisite, and nothing is
+installed system-wide.
 
 From the repository root, `cargo run` and `cargo build --release` mean ranger itself: the
 workspace's default member is `apps/vn-ranger`, and the release binary lands at
@@ -43,11 +33,12 @@ cargo xtask lint                 # clippy over the workspace, warnings denied
 cargo xtask test                 # the test suite
 ```
 
-Use `-p vnr-native` and the other package names (or `--workspace`) when working on the
-libraries. The data-folder sentence is the one to read first if a run says a preference
-could not be saved: `--diagnose` names the folder and whether this process may write it.
-On GitHub, the only workflow is the release one: pushing a `v*` tag builds the single
-Windows zip and publishes it as the latest release. The test gate is local.
+`./scripts/run.sh` (or `scripts\run.bat` on Windows) is the short form: it builds the
+release and opens the window. Use `-p vnr-native` and the other package names (or
+`--workspace`) when working on the libraries. The data-folder sentence is the one to read
+first if a run says a preference could not be saved: `--diagnose` names the folder and
+whether this process may write it. On GitHub, the only workflow publishes a release for a
+`v*` tag from the repository archive; it builds nothing. The test gate is local.
 
 ## Documentation
 
@@ -58,7 +49,7 @@ Windows zip and publishes it as the latest release. The test gate is local.
 | [docs/UI.md](docs/UI.md) | The window's own rules: the two palettes, the rail, type and the smallest window |
 | [docs/NEXT.md](docs/NEXT.md) | The work order, and what is deliberately not in this release |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | What was measured, and what is still owed |
-| [docs/RELEASES.md](docs/RELEASES.md) | The release contract that makes ranger installable by vn-launcher |
+| [docs/RELEASES.md](docs/RELEASES.md) | The release contract: a tag and its repository archive, nothing built |
 | [SECURITY.md](SECURITY.md) | What ranger protects, what it cannot, and how to report a flaw |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to send a change, the contributor licence agreement, and what a finished change has to prove |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Every crate the build resolves, the licence each one keeps, and the typefaces embedded in the binary |

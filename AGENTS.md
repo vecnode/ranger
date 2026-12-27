@@ -5,7 +5,7 @@ machine, explains what is unusual, remembers a baseline, and — later, and care
 quarantines and cleans. It is written in **Rust only**: a native egui/eframe
 application, with **no Tauri, Electron, webview or JavaScript build step**.
 
-**Status:** v0.2.0 is on the shared foundation `app-core` v0.8.0 after the ranger
+**Status:** v0.2.1 is on the shared foundation `app-core` v0.8.0 after the ranger
 revamp: six rail destinations (Home, Clean, Antivirus, Scout, Activity, Settings), the
 Scout and Antivirus tabs, a dark-first palette, and the package and binary name `ranger`
 in the repository `vecnode/ranger`. The interface contract is [`docs/UI.md`](docs/UI.md)
@@ -215,7 +215,8 @@ The first build is the slow one: egui, wgpu and winit are most of the tree. Afte
 code with dependencies unoptimised and no incremental state, so the time goes on our
 code rather than on re-optimising wgpu. `cargo run` keeps the `dev` profile, because a
 debug build of egui feels broken to use. On GitHub the only workflow is the release one:
-a `v*` tag builds the single Windows zip and marks it latest. There is no GitHub CI job.
+a `v*` tag publishes the repository as a release, titled with the version and marked
+latest. It builds nothing and uploads no asset. There is no GitHub CI job.
 
 ## 4. Adding a collector
 
@@ -247,7 +248,8 @@ capability report.
 
 The gate is local. `cargo xtask ci` runs on Windows and type-checks Linux and macOS from
 that one machine; GitHub Actions runs only the release workflow on a `v*` tag, which
-builds the one Windows zip and marks it latest. Run the gate before you tag, so a
+publishes the repository archive and marks it latest. It builds nothing. Run the gate
+before you tag, so a
 `#[cfg]` bug is caught by the cross-target clippy below on the day you write it. An
 attribute on a **statement** deletes it on the other platforms, which can leave a
 binding unused, a variable unread or a branch unreachable:
@@ -365,14 +367,16 @@ the build resolves, which terms apply.
 
 Follow `docs/RELEASES.md`. The short version:
 
-- tag `vX.Y.Z`, release from the tag, non-draft;
-- one Windows x86_64 zip per release: `ranger-<version>-windows-x86_64.zip`, with one
-  top-level directory (`ranger.exe`, `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md`);
-- no prebuilt macOS/Linux binaries, no source archive asset and no separate checksum
-  asset; those platforms build from the tagged source with `scripts/run.sh`;
-- a published tag is never moved; the zip keeps the same name on a rerun.
+- tag `vX.Y.Z`, release from the tag, non-draft, titled `X.Y.Z` and marked latest;
+- the release is the repository archive: GitHub's own Source code (zip) and
+  Source code (tar.gz) are the downloads. No binary, installer, custom zip or checksum
+  asset is attached;
+- people compile from the tagged source with `cargo build --release --locked` (or
+  `scripts/run.sh` / `scripts\run.bat`); Rust 1.95 or newer is the only prerequisite;
+- a published tag is never moved. `workflow_dispatch` publishes or re-titles an existing
+  tag without building anything.
 
-Ranger does not update itself. vn-launcher does.
+Ranger does not update itself.
 
 ## 10. Definition of done
 

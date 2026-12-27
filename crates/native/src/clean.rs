@@ -6,13 +6,22 @@
 //! preview is accepted, and the removal re-checks every item, because the preview is a
 //! photograph and the disk is not.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex};
 use std::time::UNIX_EPOCH;
 
 use vnr_core::action::Surface;
 
 /// How deep a walk may go below a surface root.
 pub const MAX_DEPTH: usize = 8;
+
+/// The most threads one dry run may use.
+///
+/// The work is waiting on metadata, not arithmetic: past the logical cores' worth of
+/// requests the disk queue is the limit and more threads only add context switches.
+const MAX_WALK_THREADS: usize = 16;
 
 /// One thing the preview offers to remove.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +60,17 @@ impl Preview {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
+    }
+
+    /// Add another part of the same walk to this total.
+    fn absorb(&mut self, part: Preview) {
+        self.items.extend(part.items);
+        self.bytes = self.bytes.saturating_add(part.bytes);
+        self.skipped_young = self.skipped_young.saturating_add(part.skipped_young);
+        self.skipped_links = self.skipped_links.saturating_add(part.skipped_links);
+        self.skipped_devices = self.skipped_devices.saturating_add(part.skipped_devices);
+        self.skipped_excluded = self.skipped_excluded.saturating_add(part.skipped_excluded);
+        self.cancelled |= part.cancelled;
     }
 }
 
@@ -145,18 +165,23 @@ pub fn roots(surface: Surface) -> Vec<PathBuf> {
 
 /// Walk a surface and describe what could go.
 #[must_use]
-pub fn preview(surface: Surface, now_unix: u64, cancel: &dyn Fn() -> bool) -> Preview {
+pub fn preview(surface: Surface, now_unix: u64, cancel: &(dyn Fn() -> bool + Sync)) -> Preview {
     preview_roots(surface, &roots(surface), now_unix, cancel)
 }
 
 /// Walk chosen roots as if they were a surface. The root parameter is what lets a test
 /// work inside its own temporary directory.
+///
+/// The walk is bounded and parallel: a small pool of workers reads one directory at a time
+/// and hands the directories it finds to the same pool. `cancel` is asked before every
+/// entry and is shared by every worker, so it must be safe to call from several threads at
+/// once. A stopped walk is partial by definition; the caller already had to expect that.
 #[must_use]
 pub fn preview_roots(
     surface: Surface,
     roots: &[PathBuf],
     now_unix: u64,
-    cancel: &dyn Fn() -> bool,
+    cancel: &(dyn Fn() -> bool + Sync),
 ) -> Preview {
     let mut preview = Preview::default();
     let minimum_age = surface.minimum_age_seconds();
@@ -168,7 +193,7 @@ pub fn preview_roots(
             continue;
         }
         let root_device = device_of(&metadata);
-        walk(root, root_device, 0, minimum_age, now_unix, cancel, &mut preview);
+        preview.absorb(walk_root(root, root_device, minimum_age, now_unix, cancel));
         if preview.cancelled {
             break;
         }
@@ -198,14 +223,175 @@ pub fn preview_roots(
     preview
 }
 
-fn walk(
-    directory: &Path,
+/// The work items of one surface's walk, shared by every worker.
+struct WalkQueue {
+    /// Directories that still need reading, and how many steps below the root each is.
+    jobs: VecDeque<(PathBuf, usize)>,
+    /// Directories a worker has taken and not finished. A worker may wait only while this
+    /// is non-zero, because a busy sibling can still add more work.
+    active: usize,
+}
+
+/// The number of workers a walk should start.
+fn walk_workers() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, |count| count.get())
+        .min(MAX_WALK_THREADS)
+}
+
+/// Walk one root, using a pool when the machine has more than one logical processor.
+fn walk_root(
+    root: &Path,
     root_device: Option<u64>,
-    depth: usize,
     minimum_age: u64,
     now_unix: u64,
-    cancel: &dyn Fn() -> bool,
+    cancel: &(dyn Fn() -> bool + Sync),
+) -> Preview {
+    let workers = walk_workers();
+    if workers <= 1 {
+        let mut preview = Preview::default();
+        walk(root, root_device, 0, minimum_age, now_unix, cancel, &mut preview);
+        return preview;
+    }
+
+    let queue = Mutex::new(WalkQueue {
+        jobs: VecDeque::from([(root.to_path_buf(), 0)]),
+        active: 0,
+    });
+    let ready = Condvar::new();
+    let stopped = AtomicBool::new(false);
+
+    let parts: Vec<Preview> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| {
+                    walk_worker(
+                        &queue,
+                        &ready,
+                        &stopped,
+                        root_device,
+                        minimum_age,
+                        now_unix,
+                        cancel,
+                    )
+                })
+            })
+            .collect();
+        let mut parts = Vec::with_capacity(workers);
+        for handle in handles {
+            match handle.join() {
+                Ok(part) => parts.push(part),
+                Err(_) => {
+                    // A worker that panicked cannot be allowed to leave its siblings waiting
+                    // for work it was holding. Drop the queue, wake everyone, and keep the
+                    // parts that did finish. In a release build a panic aborts before this.
+                    stopped.store(true, Ordering::Release);
+                    let mut state = queue.lock().unwrap_or_else(|poison| poison.into_inner());
+                    state.jobs.clear();
+                    state.active = 0;
+                    drop(state);
+                    ready.notify_all();
+                }
+            }
+        }
+        parts
+    });
+
+    let mut preview = Preview::default();
+    for part in parts {
+        preview.absorb(part);
+    }
+    preview.cancelled |= stopped.load(Ordering::Acquire);
+    preview
+}
+
+/// One worker's loop: take a directory, read it, hand back the directories it found.
+fn walk_worker(
+    queue: &Mutex<WalkQueue>,
+    ready: &Condvar,
+    stopped: &AtomicBool,
+    root_device: Option<u64>,
+    minimum_age: u64,
+    now_unix: u64,
+    cancel: &(dyn Fn() -> bool + Sync),
+) -> Preview {
+    let mut preview = Preview::default();
+    loop {
+        let job = {
+            let mut state = queue.lock().unwrap_or_else(|poison| poison.into_inner());
+            loop {
+                if stopped.load(Ordering::Acquire) {
+                    break None;
+                }
+                if let Some(job) = state.jobs.pop_front() {
+                    state.active = state.active.saturating_add(1);
+                    break Some(job);
+                }
+                if state.active == 0 {
+                    // Nothing is queued and nobody is still reading a directory, so there
+                    // is no work left to appear.
+                    break None;
+                }
+                state = ready.wait(state).unwrap_or_else(|poison| poison.into_inner());
+            }
+        };
+        let Some((directory, depth)) = job else {
+            break;
+        };
+
+        let mut children = Vec::new();
+        visit_directory(
+            &directory,
+            depth,
+            root_device,
+            minimum_age,
+            now_unix,
+            cancel,
+            &mut preview,
+            &mut children,
+        );
+
+        let mut state = queue.lock().unwrap_or_else(|poison| poison.into_inner());
+        state.active = state.active.saturating_sub(1);
+        if preview.cancelled {
+            stopped.store(true, Ordering::Release);
+            state.jobs.clear();
+            drop(state);
+            ready.notify_all();
+            break;
+        }
+        let had_nothing = state.jobs.is_empty();
+        let added = !children.is_empty();
+        state.jobs.extend(children);
+        if state.active == 0 && state.jobs.is_empty() {
+            // The last piece finished; let every waiter see the empty queue and stop.
+            drop(state);
+            ready.notify_all();
+        } else if added && had_nothing {
+            drop(state);
+            ready.notify_all();
+        }
+    }
+    preview
+}
+
+/// Read one directory and add what it offers to `preview`, putting the directories that
+/// still need reading into `next`.
+///
+/// The walk is the same one the single-threaded version made: never follow or offer a link,
+/// never leave the root's device, keep entries younger than the surface's age, and stop
+/// at [`MAX_DEPTH`]. It only changes where the metadata comes from — the directory
+/// listing already carries it — and who reads the next directory.
+#[allow(clippy::too_many_arguments)]
+fn visit_directory(
+    directory: &Path,
+    depth: usize,
+    root_device: Option<u64>,
+    minimum_age: u64,
+    now_unix: u64,
+    cancel: &(dyn Fn() -> bool + Sync),
     preview: &mut Preview,
+    next: &mut Vec<(PathBuf, usize)>,
 ) {
     if depth > MAX_DEPTH {
         return;
@@ -213,17 +399,27 @@ fn walk(
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
-    let mut directories: Vec<PathBuf> = Vec::new();
-    for entry in entries.flatten() {
+    let mut saw_any = false;
+    for entry in entries {
         if cancel() {
             preview.cancelled = true;
             return;
         }
-        let path = entry.path();
-        let Ok(metadata) = std::fs::symlink_metadata(&path) else {
+        let Ok(entry) = entry else {
+            // A directory with an entry that cannot be read is not empty. Count it as
+            // something that is there, even though it cannot be offered.
+            saw_any = true;
             continue;
         };
-        if metadata.file_type().is_symlink() {
+        saw_any = true;
+        let path = entry.path();
+        // `DirEntry` already carries the metadata the OS returned with the directory
+        // listing. Reading it here avoids a second metadata call per entry, which was
+        // most of the dry run's time on Windows. The method does not follow a link.
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if entry.file_type().is_ok_and(|kind| kind.is_symlink()) {
             // Never followed, and never removed: a link is a name someone chose, and the
             // thing it points at may be anywhere.
             preview.skipped_links = preview.skipped_links.saturating_add(1);
@@ -237,7 +433,13 @@ fn walk(
             continue;
         }
         if metadata.is_dir() {
-            directories.push(path);
+            if depth < MAX_DEPTH {
+                next.push((path, depth + 1));
+            } else if is_empty_directory(&path) {
+                // Its contents are beyond the depth the walk is willing to read, but the
+                // old walk still checked whether the folder itself was empty.
+                preview.items.push(empty_directory_item(&path));
+            }
             continue;
         }
         let modified = modified_unix(&metadata);
@@ -252,29 +454,68 @@ fn walk(
             is_dir: false,
         });
     }
-    for child in directories {
+    // An empty directory is offered after its contents, so the removal can prune it.
+    // Whether it was empty is known from the listing above; it cannot have changed,
+    // because a dry run does not remove anything.
+    if depth > 0 && !saw_any {
+        preview.items.push(empty_directory_item(directory));
+    }
+}
+
+/// The single-threaded form, kept for a machine with one logical processor.
+fn walk(
+    directory: &Path,
+    root_device: Option<u64>,
+    depth: usize,
+    minimum_age: u64,
+    now_unix: u64,
+    cancel: &(dyn Fn() -> bool + Sync),
+    preview: &mut Preview,
+) {
+    let mut children = Vec::new();
+    visit_directory(
+        directory,
+        depth,
+        root_device,
+        minimum_age,
+        now_unix,
+        cancel,
+        preview,
+        &mut children,
+    );
+    if preview.cancelled {
+        return;
+    }
+    for (child, child_depth) in children {
         walk(
             &child,
             root_device,
-            depth + 1,
+            child_depth,
             minimum_age,
             now_unix,
             cancel,
             preview,
         );
-        // An empty directory is offered after its contents, so the removal can prune it.
-        let empty = std::fs::read_dir(&child)
-            .map(|mut entries| entries.next().is_none())
-            .unwrap_or(false);
-        if empty {
-            preview.items.push(Item {
-                path: child,
-                bytes: 0,
-                modified_unix: 0,
-                is_dir: true,
-            });
+        if preview.cancelled {
+            return;
         }
     }
+}
+
+/// The item an empty directory is offered as.
+fn empty_directory_item(path: &Path) -> Item {
+    Item {
+        path: path.to_path_buf(),
+        bytes: 0,
+        modified_unix: 0,
+        is_dir: true,
+    }
+}
+
+fn is_empty_directory(directory: &Path) -> bool {
+    std::fs::read_dir(directory)
+        .map(|mut entries| entries.next().is_none())
+        .unwrap_or(false)
 }
 
 /// Keep the items a person selected, matched by the path the preview showed.
@@ -499,6 +740,69 @@ mod tests {
         let last = preview.items.last().expect("something is offered");
         assert!(last.is_dir);
         assert!(last.path.ends_with("empty"));
+    }
+
+    #[test]
+    fn a_parallel_walk_offers_what_the_serial_walk_offers() {
+        let dir = tempfile::tempdir().unwrap();
+        let nested = dir.path().join("one").join("two");
+        std::fs::create_dir_all(&nested).unwrap();
+        let old_nested = old_file(&nested, "old.tmp", b"123");
+        std::fs::write(nested.join("young.tmp"), b"new").unwrap();
+        let deep_empty = nested.join("empty");
+        std::fs::create_dir(&deep_empty).unwrap();
+        let old_top = old_file(dir.path(), "top.tmp", b"abc");
+        let minimum_age = Surface::WinTemp.minimum_age_seconds();
+        let now = now();
+
+        let mut serial = Preview::default();
+        walk(dir.path(), None, 0, minimum_age, now, &never, &mut serial);
+        let parallel = walk_root(dir.path(), None, minimum_age, now, &never);
+
+        let mut serial_paths: Vec<PathBuf> = serial.items.iter().map(|item| item.path.clone()).collect();
+        let mut parallel_paths: Vec<PathBuf> = parallel.items.iter().map(|item| item.path.clone()).collect();
+        serial_paths.sort();
+        parallel_paths.sort();
+        assert_eq!(serial_paths, parallel_paths);
+        assert_eq!(serial.skipped_young, parallel.skipped_young);
+        assert_eq!(serial.skipped_links, parallel.skipped_links);
+        assert!(parallel_paths.contains(&old_nested));
+        assert!(parallel_paths.contains(&old_top));
+        assert!(parallel_paths.contains(&deep_empty));
+        assert_eq!(parallel.skipped_young, 1);
+    }
+
+    #[test]
+    fn an_empty_folder_just_past_the_depth_limit_is_still_offered() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut path = dir.path().to_path_buf();
+        for depth in 1..=MAX_DEPTH {
+            path = path.join(format!("d{depth}"));
+            std::fs::create_dir(&path).unwrap();
+        }
+        let beyond = path.join("beyond");
+        std::fs::create_dir(&beyond).unwrap();
+        let preview = preview_roots(Surface::WinTemp, &[dir.path().to_path_buf()], now(), &never);
+        assert!(
+            preview
+                .items
+                .iter()
+                .any(|item| item.path == beyond && item.is_dir),
+            "the old walk answered emptiness for the folder just past the depth limit"
+        );
+
+        let full = path.join("full");
+        std::fs::create_dir(&full).unwrap();
+        let too_deep = old_file(&full, "old.tmp", b"x");
+        let preview = preview_roots(Surface::WinTemp, &[dir.path().to_path_buf()], now(), &never);
+        assert!(
+            !preview.items.iter().any(|item| item.path == too_deep),
+            "contents past the depth limit are still not read"
+        );
+        assert!(
+            !preview.items.iter().any(|item| item.path == full),
+            "a folder with contents beyond the limit is not an empty folder"
+        );
     }
 
     #[cfg(unix)]

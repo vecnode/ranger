@@ -381,7 +381,7 @@ impl Ui {
             if ui
                 .button("Add a startup entry…")
                 .on_hover_text(
-                    "Register a program to start with this account. Ranger writes one value in \
+                    "Register a program to start with the signed-in user. Ranger writes one value in \
                      your own Run key and records it in the journal first.",
                 )
                 .clicked()
@@ -1430,7 +1430,7 @@ impl Ui {
             }
             ui.label(
                 RichText::new(
-                    "An administrator scan can read services, other users' startup items and sockets that a standard account cannot. Windows asks for consent; the elevated copy writes one report and exits. It does not stay open and it does not delete anything.",
+                    "An administrator scan can read services, other users' startup items and sockets that an unelevated scan cannot. Windows asks for consent; the elevated copy writes one report and exits. It does not stay open and it does not delete anything.",
                 )
                 .size(11.5)
                 .color(look::muted(ui)),

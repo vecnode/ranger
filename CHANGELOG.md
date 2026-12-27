@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to vn-ranger are recorded here. The format follows
+All notable changes to ranger are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -13,8 +13,8 @@ first single-zip release.
 
 - **The application is called `ranger`.** The Cargo package, binary (`ranger.exe` on
   Windows), window and tray label, CLI messages, report headings, autostart entry name and
-  default data folder use the new name. The repository is still `vecnode/vn-ranger`.
-  The data folder is `%APPDATA%\ranger` on Windows, `~/Library/Application Support/ranger`
+  default data folder use the new name. The data folder is `%APPDATA%\ranger` on Windows,
+  `~/Library/Application Support/ranger`
   on macOS and `$XDG_DATA_HOME/ranger` on Linux; `RANGER_DATA_DIR` moves it. A profile
   created under the old `vn-ranger` path is not moved automatically.
 - **Six destinations instead of eleven.** Home, Clean, Antivirus, Scout, Activity and
@@ -37,12 +37,37 @@ first single-zip release.
 - Finding rows are compact; the full evidence and the likely benign explanation open in a
   review dialog. The list offers Show more rather than drawing every row at once.
 - Clean's sidebar text wraps, so the guardrails and next steps stay inside the window.
+- **Home has one way around it: the rail.** The `Open Clean →`, `Open Antivirus →`,
+  `Open Scout →` and `Open Activity →` links are removed; the three measured figures stay
+  as facts. The `Standard account · data stays on this computer.` footer is removed, and
+  the remaining privilege wording says `without elevation` or `with administrator rights`.
+  A quiet zero-result headline is set at 18 points instead of 24.
+- **Quiet controls on dark surfaces.** The `Size` scan menu, a warning card's `dismiss`
+  and the other raw egui buttons no longer show egui's neutral grey: they take app-core's
+  surface fills and hairlines. The top-bar menu and the dismiss label are text-first at
+  10.5 points — about two below the old button label.
+- **Clean's summary is only the measurement.** It no longer appends `Latest dry run:
+  nothing has been removed.`, stops repeating the whole-list totals after an “of” when
+  everything is selected, and formats counts as quantities (`Review selection (615,597)`,
+  `Show 1 entry`).
+- **The root-level commands are the app's.** `default-members = ["apps/vn-ranger"]` makes
+  `cargo run` and `cargo build --release` at the workspace root build and open ranger.
+  No sidecar files are needed; the pack and visual assets are compiled in.
+- **GitHub Actions only publishes the release.** The pull-request CI workflow is removed;
+  `cargo xtask ci` is the local gate. A `v*` tag runs the single release workflow, which
+  builds the one Windows zip, titles the release with the plain version (`0.2.0`) and
+  always marks it latest.
 
 ### Fixed
 
 - A dry-run no longer reports a stale zero before its worker finishes. The notice is
   written when the measured report arrives, and the window keeps repainting while Clean,
   content and deep-check jobs are running.
+- **The Clean dry run is about 9.6× faster on the review machine** — the same 615,599
+  entries and bytes in 9.0 s instead of 86.1 s. The walk takes metadata from the
+  directory listing (no second metadata call per entry), reads each folder once for its
+  emptiness answer, and uses a bounded worker pool; the Clean page caches its totals per
+  dry run or per tick instead of re-adding the whole list every frame.
 
 ## [0.1.10] - 2026-12-06
 

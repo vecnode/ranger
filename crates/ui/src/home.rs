@@ -8,14 +8,11 @@ use vnr_core::Snapshot;
 use vnr_core::age;
 
 use crate::widgets::Tone;
-use crate::{Action, AntivirusTab, ScoutTab, Ui, View, fonts, icons, look, theme, widgets};
+use crate::{Action, AntivirusTab, Ui, View, fonts, icons, look, theme, widgets};
 
 #[derive(Default)]
 struct HomeChoice {
-    clean: bool,
     antivirus: bool,
-    scout: bool,
-    startup: bool,
     admin_scan: bool,
     finding_filter: Option<String>,
 }
@@ -49,40 +46,32 @@ impl Ui {
             .iter()
             .filter(|listener| listener.public)
             .count();
+        let counts_line = format!(
+            "{} · {}",
+            plural(rules, "rule", "rules"),
+            plural(signatures.loaded, "signature", "signatures")
+        );
         let mut choice = HomeChoice::default();
 
         widgets::card(ui, |ui| {
             if ui.available_width() < 820.0 {
-                home_status(
-                    ui,
-                    world,
-                    snapshot,
-                    needs_look,
-                    total_findings,
-                    &format!("{rules} rules · {} signatures", signatures.loaded),
-                );
+                home_status(ui, world, snapshot, needs_look, total_findings, &counts_line);
                 ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(12.0);
-                let (clean, antivirus, scout) = home_stats(ui, clean_bytes, needs_look, processes);
-                choice.clean |= clean;
-                choice.antivirus |= antivirus;
-                choice.scout |= scout;
+                home_stats(ui, clean_bytes, needs_look, processes);
             } else {
-                let (clean, antivirus, scout) = ui.columns(2, |columns| {
+                ui.columns(2, |columns| {
                     home_status(
                         &mut columns[0],
                         world,
                         snapshot,
                         needs_look,
                         total_findings,
-                        &format!("{rules} rules · {} signatures", signatures.loaded),
+                        &counts_line,
                     );
-                    home_stats(&mut columns[1], clean_bytes, needs_look, processes)
+                    home_stats(&mut columns[1], clean_bytes, needs_look, processes);
                 });
-                choice.clean |= clean;
-                choice.antivirus |= antivirus;
-                choice.scout |= scout;
             }
         });
         ui.add_space(14.0);
@@ -110,40 +99,16 @@ impl Ui {
             coverage_card(ui, world, snapshot, counts, processes, public, &mut choice);
         }
 
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("Standard account · data stays on this computer.")
-                    .size(theme::CAPTION)
-                    .color(look::muted(ui)),
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if home_link(ui, "Open Activity").clicked() {
-                    actions.push(Action::SetView(View::Activity));
-                }
-            });
-        });
-
         if choice.admin_scan {
             self.confirm_elevate = true;
         }
-        if choice.clean {
-            self.view = View::Clean;
-        } else if choice.antivirus {
+        if choice.antivirus {
             self.view = View::Antivirus;
             self.antivirus_tab = AntivirusTab::Findings;
             if let Some(query) = choice.finding_filter {
                 self.finding_query = query;
                 self.finding_severity = None;
             }
-        } else if choice.startup {
-            self.view = View::Scout;
-            self.scout_tab = ScoutTab::Startup;
-            self.search.clear();
-        } else if choice.scout {
-            self.view = View::Scout;
-            self.scout_tab = ScoutTab::Processes;
-            self.search.clear();
         }
     }
 }
@@ -152,7 +117,7 @@ impl Ui {
 fn home_empty(ui: &mut egui::Ui, world: &crate::World, actions: &mut Vec<Action>) {
     ui.add_space(4.0);
     let title = if world.busy() {
-        "Checking what this account can see…"
+        "Checking what ranger can see…"
     } else {
         "Nothing checked yet"
     };
@@ -198,9 +163,16 @@ fn home_status(
         _ if total_findings > 0 => "No rule finding needs attention.".to_owned(),
         _ => "No findings in this check.".to_owned(),
     };
+    // A quiet result should not shout. The figure size is for something that needs a look;
+    // the two zero states are a statement, sized with the card titles instead.
+    let headline_size = if needs_look == 0 {
+        theme::FIGURE_SMALL
+    } else {
+        theme::FIGURE
+    };
     ui.label(
         RichText::new(headline)
-            .size(theme::FIGURE)
+            .size(headline_size)
             .family(fonts::semibold())
             .color(palette.text),
     );
@@ -210,14 +182,14 @@ fn home_status(
     } else {
         format!("Checked {}", age(world.now_unix, snapshot.taken_at_unix))
     };
-    let account = if world.elevated {
-        "administrator account"
+    let scope = if world.elevated {
+        "with administrator rights"
     } else {
-        "standard account"
+        "without elevation"
     };
     ui.label(
         RichText::new(format!(
-            "{when} as a {account}. Took {}.",
+            "{when} {scope}. Took {}.",
             duration(snapshot.duration_ms)
         ))
         .size(theme::BODY_SMALL)
@@ -227,7 +199,7 @@ fn home_status(
     ui.horizontal_wrapped(|ui| {
         icons::inline(ui, icons::Icon::Activity, 14.0, palette.text_3);
         ui.label(
-            RichText::new(format!("{} collectors", snapshot.collectors.len()))
+            RichText::new(plural(snapshot.collectors.len(), "collector", "collectors"))
                 .size(theme::CAPTION)
                 .color(palette.text_3),
         );
@@ -241,22 +213,14 @@ fn home_status(
     });
 }
 
-fn home_stats(
-    ui: &mut egui::Ui,
-    clean_bytes: Option<u64>,
-    needs_look: usize,
-    processes: usize,
-) -> (bool, bool, bool) {
-    let mut clean = false;
-    let mut antivirus = false;
-    let mut scout = false;
+fn home_stats(ui: &mut egui::Ui, clean_bytes: Option<u64>, needs_look: usize, processes: usize) {
     ui.columns(3, |columns| {
         let (value, label) = match clean_bytes {
             Some(bytes) => (vn_core::bytes::format_bytes(bytes), "available to review"),
             None => ("Not measured".to_owned(), "run a dry run"),
         };
-        clean = home_stat(&mut columns[0], &value, label, "Open Clean");
-        antivirus = home_stat(
+        home_stat(&mut columns[0], &value, label);
+        home_stat(
             &mut columns[1],
             &needs_look.to_string(),
             if needs_look == 1 {
@@ -264,19 +228,14 @@ fn home_stats(
             } else {
                 "need attention"
             },
-            "Open Antivirus",
         );
-        scout = home_stat(
-            &mut columns[2],
-            &processes.to_string(),
-            "processes right now",
-            "Open Scout",
-        );
+        home_stat(&mut columns[2], &processes.to_string(), "processes right now");
     });
-    (clean, antivirus, scout)
 }
 
-fn home_stat(ui: &mut egui::Ui, value: &str, label: &str, cta: &str) -> bool {
+/// A measured figure and its label. It is a fact, not a link: the rail is the way around
+/// the application, and these numbers no longer carry a second navigation under them.
+fn home_stat(ui: &mut egui::Ui, value: &str, label: &str) {
     let palette = look::palette(ui);
     ui.label(
         RichText::new(value)
@@ -285,8 +244,6 @@ fn home_stat(ui: &mut egui::Ui, value: &str, label: &str, cta: &str) -> bool {
             .color(palette.text),
     );
     ui.label(RichText::new(label).size(theme::CAPTION).color(palette.text_3));
-    ui.add_space(4.0);
-    home_link(ui, cta).clicked()
 }
 
 fn needs_look_card(
@@ -380,8 +337,12 @@ fn needs_look_card(
         if needs_look == 0 {
             let body = if total_findings > 0 {
                 format!(
-                    "No rule finding needs attention. {total_findings} notice(s) and info \
-                     observation(s) are still in Antivirus for you to read."
+                    "{total_findings} lower-priority {} still in Antivirus for you to read.",
+                    if total_findings == 1 {
+                        "observation is"
+                    } else {
+                        "observations are"
+                    }
                 )
             } else {
                 "No rule fired and no local signature matched in this check. That is what \
@@ -390,12 +351,8 @@ fn needs_look_card(
             };
             ui.label(RichText::new(body).size(theme::BODY_SMALL).color(look::muted(ui)));
         }
-        if observations > 0 {
-            let label = if observations > shown {
-                format!("View all {observations} findings in Antivirus")
-            } else {
-                "Open Antivirus".to_owned()
-            };
+        if observations > shown {
+            let label = format!("View all {observations} findings in Antivirus");
             if home_link(ui, &label).clicked() {
                 choice.antivirus = true;
             }
@@ -471,7 +428,7 @@ fn coverage_card(
                     RichText::new(if world.elevated {
                         "Administrator view"
                     } else {
-                        "Standard view"
+                        "Without elevation"
                     })
                     .size(theme::CAPTION)
                     .color(look::muted(ui)),
@@ -486,16 +443,20 @@ fn coverage_card(
             icons::Icon::Check,
             "Files and signatures",
             &format!(
-                "{} signatures loaded · {} match(es)",
-                snapshot.signatures.loaded,
-                snapshot.signatures.matches.len()
+                "{} loaded · {}",
+                plural(snapshot.signatures.loaded, "signature", "signatures"),
+                plural(snapshot.signatures.matches.len(), "match", "matches")
             ),
         );
         coverage_row(
             ui,
             icons::Icon::Check,
             "Processes and startup",
-            &format!("{processes} processes · {} startup items", counts.autoruns),
+            &format!(
+                "{} · {}",
+                plural(processes, "process", "processes"),
+                plural(counts.autoruns, "startup item", "startup items")
+            ),
         );
         coverage_row(
             ui,
@@ -508,8 +469,8 @@ fn coverage_card(
         );
         let baseline = match &world.baseline {
             Some(baseline) => format!(
-                "{} change(s) since the baseline accepted {} ago",
-                world.changes.len(),
+                "{} since the baseline accepted {} ago",
+                plural(world.changes.len(), "change", "changes"),
                 age(world.now_unix, baseline.taken_at_unix)
             ),
             None => "No baseline accepted yet".to_owned(),
@@ -520,7 +481,7 @@ fn coverage_card(
             coverage_row(
                 ui,
                 icons::Icon::Alert,
-                "Standard account only",
+                "Not elevated",
                 "Some services and other users' sockets are not visible without elevation.",
             );
         }
@@ -536,7 +497,7 @@ fn coverage_card(
         ui.label(
             RichText::new(
                 "No real-time shield. Ranger checks when you ask, not in the background. \
-                 A standard account sees fewer services and other users' sockets.",
+                 Without elevation it sees fewer services and other users' sockets.",
             )
             .size(theme::CAPTION)
             .color(look::muted(ui)),
@@ -601,4 +562,9 @@ fn duration(milliseconds: u64) -> String {
         let seconds = milliseconds as f64 / 1000.0;
         format!("{seconds:.1} s")
     }
+}
+
+/// A count and its noun, without the "(s)" a template would leave.
+fn plural(value: usize, one: &str, many: &str) -> String {
+    format!("{value} {}", if value == 1 { one } else { many })
 }

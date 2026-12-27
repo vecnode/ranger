@@ -23,19 +23,31 @@ is installed system-wide.
 
 ## Build
 
-The workspace uses the same commands as vn-launcher:
+From the repository root, `cargo run` and `cargo build --release` mean ranger itself: the
+workspace's default member is `apps/vn-ranger`, and the release binary lands at
+`target/release/ranger` (`ranger.exe` on Windows). Nothing else has to be built or copied
+beside it — the first-party rule pack, the typefaces and the tray icon are compiled in.
+The data folder is created on first launch (`%APPDATA%\ranger` on Windows, or wherever
+`RANGER_DATA_DIR` points).
 
 ```bash
-cargo run --release -p ranger  # build and run the ranger
-cargo build --release -p ranger # build it without running it
+cargo run --release              # build and open ranger
+cargo build --release            # build it without running it
 
-cargo run --release -p ranger -- --report report.json   # scan without a window
+cargo run --release -- --report report.json   # scan without a window
+cargo run --release -- --diagnose              # where the data folder is, and whether it is writable
 
-cargo xtask ci                   # formatting, lints and tests — exactly what CI runs
+cargo xtask ci                   # the local gate: formatting, lints, audits and tests
 cargo xtask fmt-fix              # apply formatting
 cargo xtask lint                 # clippy over the workspace, warnings denied
 cargo xtask test                 # the test suite
 ```
+
+Use `-p vnr-native` and the other package names (or `--workspace`) when working on the
+libraries. The data-folder sentence is the one to read first if a run says a preference
+could not be saved: `--diagnose` names the folder and whether this process may write it.
+On GitHub, the only workflow is the release one: pushing a `v*` tag builds the single
+Windows zip and publishes it as the latest release. The test gate is local.
 
 ## Documentation
 

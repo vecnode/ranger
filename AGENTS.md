@@ -211,10 +211,11 @@ cargo run --release -- --sigma rule.yml       # import one Sigma rule as a pack 
 ```
 
 The first build is the slow one: egui, wgpu and winit are most of the tree. After that,
-`cargo xtask ci` is the loop. CI checks run in the `ci` profile: the same code with
-dependencies unoptimised and no incremental state, so the Windows runner spends its
-time on our code rather than on re-optimising wgpu. `cargo run` keeps the `dev`
-profile, because a debug build of egui feels broken to use.
+`cargo xtask ci` is the loop. The gate is local and runs in the `ci` profile: the same
+code with dependencies unoptimised and no incremental state, so the time goes on our
+code rather than on re-optimising wgpu. `cargo run` keeps the `dev` profile, because a
+debug build of egui feels broken to use. On GitHub the only workflow is the release one:
+a `v*` tag builds the single Windows zip and marks it latest. There is no GitHub CI job.
 
 ## 4. Adding a collector
 
@@ -244,12 +245,12 @@ capability report.
 
 ## 5. Platform rules
 
-CI builds on Windows and type-checks Linux and macOS from that one runner. A push to
-`main` runs nothing; the pull request that brings a change to `main` runs the gate, and
-the release gate runs it again on the tagged commit. So a `#[cfg]` bug is caught by the
-cross-target clippy below, which is how you find it on the day you write it rather than
-the day you tag. An attribute on a **statement** deletes it on the other platforms, which
-can leave a binding unused, a variable unread or a branch unreachable:
+The gate is local. `cargo xtask ci` runs on Windows and type-checks Linux and macOS from
+that one machine; GitHub Actions runs only the release workflow on a `v*` tag, which
+builds the one Windows zip and marks it latest. Run the gate before you tag, so a
+`#[cfg]` bug is caught by the cross-target clippy below on the day you write it. An
+attribute on a **statement** deletes it on the other platforms, which can leave a
+binding unused, a variable unread or a branch unreachable:
 
 ```rust
 let mut out = vec![directory.join(command)];
@@ -259,7 +260,7 @@ if Path::new(command).extension().is_none() {
     out.push(/* … */);       // on Linux this whole block does not exist
 }
 
-out                          // …so `mut` is unused, and CI denies warnings
+out                          // …so `mut` is unused, and the gate denies warnings
 ```
 
 An attribute on an **item** — a function, a `use`, a `struct` — cannot do that. When
@@ -287,7 +288,7 @@ reads `/proc` directly, and macOS reports the collector as unavailable.
   noun; `color` only where it is a field name a person might type).
 - Comments explain *why*, never *what*. If a line needs a comment to say what it does,
   rewrite the line.
-- A doc comment on every public item; `missing_docs` is a warning and CI denies
+- A doc comment on every public item; `missing_docs` is a warning and the gate denies
   warnings.
 - Prefer a named constant over a literal, and a named type over a tuple.
 - A long function that is a sequence of UI statements is fine. A long function that is

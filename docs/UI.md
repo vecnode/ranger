@@ -60,22 +60,31 @@ has a measured zero; the shell's own badge component decides whether to draw it.
 ## Page anatomy
 
 - **Home** answers “where do I start?”. One measured status statement leads, with the
-  last-check time, account scope, duration, collector count and the rule/signature count.
-  Three figures lead to Clean, Antivirus and Scout. The main column lists items that need
-  attention — Attention findings and signature matches — with a single next step each.
-  The right column says what was checked, what this account cannot see, and why the check
-  is not a real-time shield. A lower-priority pile of notices and information is named as
-  such; it is never inflated into “things need a look”.
+  last-check time, elevation scope, duration, collector count and the rule/signature
+  count. Three measured figures summarise Clean, Antivirus and Scout; they are facts, not
+  a second navigation — the rail is. The main column lists items that need attention —
+  Attention findings and signature matches — with a single next step each. The right
+  column says what was checked, what the process could not see without elevation, and why
+  the check is not a real-time shield. A lower-priority pile of notices and information is
+  named as such; it is never inflated into “things need a look”. A quiet result is set at
+  18 points instead of the 24-point figure: only a count that needs a look leads large.
+- There is no account. Where the interface has to name the privilege it ran with, it says
+  **without elevation** or **with administrator rights**; the footer line that read
+  “Standard account · data stays on this computer.” is gone. The privacy claim lives in
+  Settings and in the rail's own footer, and the Home page does not repeat it.
 - **Clean** shows the measured total, the allowed locations, their size and entry counts,
   the per-surface checkbox and an optional entry list. “Review selection” opens the
   confirmation; the review is the only step between a selection and removal. The right
   column explains the next steps and the guardrails. A dry run writes nothing.
+  The summary says what is selected and, only when it differs, what the whole list holds;
+  it does not append a dry-run disclaimer to the measured sentence. Entries and totals
+  are computed once per dry run or per tick, not re-added on every frame.
 - **Antivirus** shows the last check, an explicit **on-demand only** statement, the
   separated signature matches and the rule findings, with filters, search and a review
   dialog that carries the evidence, the likely benign explanation and the next step. The
   Definitions tab holds the local signature database and the pack/trust surface. The right
   column says what the check cannot do: no blocking before execution, no complete view
-  from a standard account, and no diagnosis of the computer from one file.
+  without elevation, and no diagnosis of the computer from one file.
 - **Scout** gives each evidence tab a filter and one selection model. Processes,
   Startup, Network and Changes each appear as a table with controls above it and the
   selected item's evidence below. The evidence uses the same order every time:
@@ -106,7 +115,23 @@ has a measured zero; the shell's own badge component decides whether to draw it.
 The type scale is app-core's: page heading 21, section/page title 17 or 16, body 13.5,
 body small 12.5, caption 12, micro 11, mono 11.5, figure 24 and figure small 18. The new
 pages use caption (12) as the floor for meaning-bearing copy and reserve the shell's
-micro label for the suite's own rail groups.
+micro label for the suite's own rail groups. The one deliberate exception is the quiet
+control below: 10.5 points, about two points below the old button label.
+
+## Controls on a dark surface
+
+The app-core palette owns the buttons, including the raw egui ones. After the suite's
+theme is applied, ranger points egui's own `weak_bg_fill` at the palette's surface steps:
+`surface` at rest, `surface_2` under the pointer, `surface_3` while held or open, with
+`border_2` / `accent_border` hairlines. The neutral grey that egui's built-in dark theme
+uses is not part of app-core, and no button in the window should show it.
+
+A control that lives on the top bar or inside a warning card is **quiet**: at rest it has
+no fill or stroke and the text carries it; it takes `surface_2` on hover and `surface_3`
+while held or open; its label is 10.5 points. The `Size` scan menu and the warning card's
+`dismiss` are the two examples. The menu's profile rows use the same quiet treatment. A
+quiet control is still a real button with a 24-point target and its text in the
+accessibility tree.
 
 The brand geometry is app-core's spacious set: a 264-point rail, a 58-point top bar, a
 20-point content margin, a 6-point card radius, 4-point controls, a 1400 × 900 opening

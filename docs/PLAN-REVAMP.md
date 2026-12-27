@@ -100,23 +100,28 @@ slug becomes an alias only at the boundary; it is not kept in the new navigation
 
 ### Home
 
-One large statement, not a score. `Two things need a look.` is a count of items the
-rules and signatures actually produced. Under it is the fact that makes the count
-trustworthy: `Checked 3 minutes ago as a standard account. Ranger has not changed a
-file.`
+One statement, not a score, and its size follows its substance. `Two things need a look.`
+is a count of items the rules and signatures actually produced and leads at the 24-point
+figure. `No rule finding needs attention.` is a quiet result at 18 points. Under it is the
+fact that makes the count trustworthy: `Checked 3 minutes ago without elevation. Took
+2.9 s.`
 
-The three shortcuts are measured facts with a verb: `1.8 GB available to review`,
-`1 signature match`, `282 processes right now`. “Needs a look” leads with the two
-specific items and a single next step. “What was checked” names the four domains and
-then says **what the standard account cannot see**. A short footer repeats the privacy
-fact and links to Activity.
+The three figures are measured facts, not links: `1.8 GB available to review`,
+`1 signature match`, `282 processes right now`. The rail is the navigation; Home does not
+repeat it with `Open Clean →`, `Open Antivirus →`, `Open Scout →` or `Open Activity →`.
+“Needs a look” leads with the two specific items and a single next step. “What was
+checked” names the four domains and then says **what an unelevated run cannot see**. There
+is no footer under the cards: no account line and no second privacy sentence. The rail
+footer and Settings carry privacy.
 
 ### Clean
 
-The headline is a measured figure and the condition attached to it: `1.8 GB across 5
-cleanup categories`, `Measured 3 minutes ago. None of it has been removed.` The rows
-are the allowlisted surfaces, using their real labels and age rules, not a generic
-“junk” metaphor.
+The headline is a measured figure: `1.8 GB across 5 cleanup categories`. The line under
+it says only what is selected (`N files and M empty folders, X GiB selected`), and when
+everything is ticked it does not repeat the same totals after an “of”. It does not append
+`Latest dry run: nothing has been removed.`: a dry run is a read, said once in the action
+and in its notice, not after every total. The rows are the allowlisted surfaces, using
+their real labels and age rules, not a generic “junk” metaphor.
 
 All non-opt-in rows start selected; **User logs remain off unless the person selects
 them** on macOS, and the explanation follows the allowlist table. The primary action
@@ -142,7 +147,7 @@ status”.
 - Definitions show what is actually loaded: local ClamAV-format hash files, the
   algorithms, the signed pack and the built-in test signature.
 - A fixed “what this check cannot do” block lists the three limits: it cannot block a
-  file before it runs; a standard account cannot see everything; a match is not a
+  file before it runs; an unelevated run cannot see everything; a match is not a
   diagnosis of the computer.
 
 The mockup deliberately uses the harmless EICAR test signature. It shows the match,
@@ -193,7 +198,7 @@ these specific checks to the reviewed copy:
   green shield over the whole product.
 - **No health score or threat score.** Counts name what they count. There is no
   percentage, answer to “how safe am I”, or severity average.
-- **An unavailable collector is not empty.** Show `Not visible from this account` with
+- **An unavailable collector is not empty.** Show `Not visible without elevation` with
   the reason and the administrator-scan route where the platform supports one. A
   region with no data says what is missing.
 - **Colour is meaning, not decoration.** Red is reserved for a signature match or an
@@ -210,9 +215,9 @@ State coverage, in words the implementation can reuse:
 | State | What the page says |
 | --- | --- |
 | No scan yet | “Nothing checked yet.” Primary: “Run the first check”. No badges, no zeroes. |
-| Check running | “Checking what this account can see.” The scope stays visible; the last complete result is not overwritten by partial data. |
+| Check running | “Checking what ranger can see.” The scope stays visible; the last complete result is not overwritten by partial data. |
 | No findings | “No findings in this check.” Then the scope and “That is not a verdict that the machine is clean.” |
-| Partial or unavailable | “Not visible from this account.” The reason and the route to an administrator scan, where available. |
+| Partial or unavailable | “Not visible without elevation.” The reason and the route to an administrator scan, where available. |
 | Signature match | “File matches a signature.” File, signature, hash, likely explanation, Review. No “infected”. |
 | Clean not measured | “Not measured yet.” One dry-run action. |
 | Preview changed | “The preview changed. Review it again.” Sizes and selections refresh; the old confirmation cannot act. |
@@ -236,7 +241,7 @@ Nothing in the palette, type or window geometry is invented:
 | --- | --- |
 | Palette | app-core v0.8.0's 30 neutral tokens; ranger's ember accent; both pinned palettes |
 | Type | Inter regular and semibold; JetBrains Mono for paths and commands |
-| Type scale | page heading 21, figure 24, body 13.5, small 12.5, caption 12; functional copy raised to a 12 px floor |
+| Type scale | page heading 21, figure 24, body 13.5, small 12.5, caption 12; functional copy raised to a 12 px floor; quiet controls 10.5 |
 | Geometry | 264 rail, 58 top bar, 20 content margin, 6 card radius, 4 control radius; 1400 × 900 start, 980 × 740 minimum |
 | Chrome | `vn_shell::Chrome`: top bar, rail, page heading, notice, command shortcuts, persisted theme and screen |
 | Widgets | `vn_ui::widgets`: cards, leads, figures, pills, buttons, tables, fields and the tone vocabulary |
@@ -247,9 +252,13 @@ sub-tabs strip, an evidence pane and a review dialog. They call the existing
 `vn_ui` widgets and theme values.
 
 The mockup uses larger 44-point job rows in the rail for clearer targets. Scout's
-secondary tabs are 38 points high; buttons are 32 and never below 24. The window is
-captured at 1440 × 900 and at the 980 × 740 minimum. There is no horizontal scroll at
-either size; below 1180 the two-column pages stack.
+secondary tabs are 38 points high; buttons are 32 and never below 24. A quiet control on
+the top bar or inside a warning card is the exception in height, not in target: it is
+text-first, takes only the palette's surface colours on hover, and sets its label at 10.5
+points — about two below the old button label. Raw egui buttons use the app-core surfaces
+rather than egui's neutral grey. The window is captured at 1440 × 900 and at the 980 × 740
+minimum. There is no horizontal scroll at either size; below 1180 the two-column pages
+stack.
 
 The proposed brand sentence in the top bar is **“Cleaner, checker and scout.”** It
 keeps the mark and the ember inlay. The old sentence is lovely but does not help a
@@ -364,6 +373,51 @@ to change after the native pages are built.
 5. **0.2.0 carries this shape.** The mockups were the proposal; the native build and
    `docs/UI.md` are the implementation record.
 
-Once the direction is accepted, the first action is slice 0. The mockups stay in the
-repository as the reference for the native build, and their sample data is never
-presented as a scan result.
+The mockups stay in the repository as the reference for the native build, and their
+sample data is never presented as a scan result.
+
+## 11. Revisions from the 0.2.0 review (27 December 2026)
+
+The first native build answered the direction. Reviewing it against the running window
+changed the following positions; they are decisions now, not open questions.
+
+1. **There is no account, and the interface does not imply one.** The Home footer
+   `Standard account · data stays on this computer.` is gone. Where the interface has to
+   name the privilege a run had, it says `without elevation` or `with administrator
+   rights` — never “standard account”. The privacy fact stays in Settings and in the
+   rail's footer.
+2. **The rail is the navigation.** `Open Activity →` and the `Open Clean →`, `Open
+   Antivirus →`, `Open Scout →` shortcuts under Home's three figures are removed. The
+   figures stay as measured facts. `View all N findings in Antivirus` and `Run an
+   administrator scan` are actions, not navigation, and stay.
+3. **A quiet result is smaller, and so is a quiet control.** The zero-result headline
+   `No rule finding needs attention.` is set at 18 instead of the 24-point figure. A
+   control on the top bar or inside a warning card is text-first — app-core's surface
+   colours on hover only, no egui neutral grey — and its label is 10.5 points. This
+   governs the `Size` scan menu and a warning card's `dismiss`. The rest of egui's raw
+   button widgets are pointed at the app-core surface fills too, so the old Settings
+   buttons no longer show egui's grey.
+4. **A dry run is a read, not a repeated disclaimer.** Clean's summary says what is
+   selected and, only when it differs, what the whole list holds. `Latest dry run:
+   nothing has been removed.` is removed, the totals are not repeated after an “of”
+   when everything is ticked, and counts such as the review button and entry labels
+   read as quantities (`Review selection (615,597)`, `Show 1 entry`).
+5. **The root-level commands are the app's.** `default-members = ["apps/vn-ranger"]`
+   makes `cargo run` and `cargo build --release` at the repository root build and open
+   ranger; the release binary lands at `target/release/ranger(.exe)`. No sidecar files
+   are needed: the first-party pack and the visual assets are compiled in. The data
+   folder is the platform's per-user folder and is created on first launch.
+6. **A preview has to arrive quickly enough to be a preview.** The dry run now takes
+   the metadata from the directory listing instead of asking the filesystem again for
+   every entry, reads every folder once for its emptiness answer, walks with a bounded
+   pool (one worker per logical processor, at most sixteen), and the Clean page caches
+   its totals per dry run or per tick instead of re-adding hundreds of thousands of
+   entries every frame. On the review machine the same 615,599 entries and bytes went
+   from **86.1 s to 9.0 s** — about 9.6× faster. The safety rules of the walk (no
+   links, no device crossing, fixed depth, one age per surface) are unchanged.
+7. **The gate is local; GitHub only releases.** `cargo xtask ci` stays the full local
+   check, including the Linux and macOS cross-target clippy runs. GitHub Actions no longer
+   runs a pull-request CI job or a separate build gate: the one workflow is the release
+   on a `v*` tag, it builds the single Windows x86_64 zip, and it always marks that
+   release as latest. The release title is the version alone (`X.Y.Z`). The README,
+   `docs/RELEASES.md` and `AGENTS.md` say so.

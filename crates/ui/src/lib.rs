@@ -431,6 +431,7 @@ impl Ui {
     /// message to the native title bar, which is why the palette has to be in force by then.
     pub fn apply_theme(&mut self, ctx: &egui::Context) {
         theme::apply(ctx, self.dark);
+        look::apply_button_surfaces(ctx);
     }
 
     /// Apply the view loaded from the settings file.
@@ -590,6 +591,10 @@ impl Ui {
         {
             actions.push(Action::SetView(self.view));
         }
+        // The shell applies the suite theme again when the light/dark choice changes; that
+        // resets egui's own widget fills. Put the palette back after the frame so the next
+        // one draws raw egui buttons in app-core's surfaces rather than its neutral grey.
+        look::apply_button_surfaces(&ctx);
         self.chrome = Some(chrome);
         actions
     }
@@ -1166,20 +1171,25 @@ fn status_bar(
     // while something is happening; a deep scan is the one that reads bytes and takes a
     // while, so it is named.
     ui.add_enabled_ui(!world.busy(), |ui| {
-        ui.menu_button("Size", |ui| {
-            for profile in vnr_core::ScanProfile::ALL {
-                if ui
-                    .button(profile.label())
-                    .on_hover_text(profile.one_line())
-                    .clicked()
-                {
-                    actions.borrow_mut().push(Action::ScanProfile(profile));
-                    ui.close();
+        ui.scope(|ui| {
+            look::quiet_controls(ui);
+            let button = egui::Button::new(RichText::new("Size").size(look::QUIET_TEXT))
+                .frame_when_inactive(false)
+                .min_size(vec2(0.0, ACTION_HEIGHT));
+            let (response, _) = egui::menu::MenuButton::from_button(button).ui(ui, |ui| {
+                for profile in vnr_core::ScanProfile::ALL {
+                    if ui
+                        .button(profile.label())
+                        .on_hover_text(profile.one_line())
+                        .clicked()
+                    {
+                        actions.borrow_mut().push(Action::ScanProfile(profile));
+                        ui.close();
+                    }
                 }
-            }
-        })
-        .response
-        .on_hover_text("How much a scan reads");
+            });
+            response.on_hover_text("How much a scan reads");
+        });
     });
     if world.poll_enabled && world.poll_led {
         poll_led(ui, led);
@@ -1350,7 +1360,18 @@ fn message_card(ui: &mut egui::Ui, tone: Tone, text: &str) -> bool {
                     });
                 ui.add_space(4.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕ dismiss").clicked() {
+                    let clicked = ui
+                        .scope(|ui| {
+                            look::quiet_controls(ui);
+                            ui.add(
+                                egui::Button::new(RichText::new("✕ dismiss").size(look::QUIET_TEXT))
+                                    .frame_when_inactive(false)
+                                    .min_size(vec2(0.0, 22.0)),
+                            )
+                            .clicked()
+                        })
+                        .inner;
+                    if clicked {
                         dismiss = true;
                     }
                 });
@@ -1511,7 +1532,7 @@ mod tests {
         egui::__run_test_ui(|root| {
             let ctx = root.ctx().clone();
             let mut ui = Ui::new(&ctx);
-            ui.set_view(View::Activity);
+            ui.set_view(View::Clean);
             ui.clean.begin(&report);
             ui.clean.toggle_open("win.temp");
             let actions = ui.show(root, &world);
@@ -1527,7 +1548,7 @@ mod tests {
         egui::__run_test_ui(|root| {
             let ctx = root.ctx().clone();
             let mut ui = Ui::new(&ctx);
-            ui.set_view(View::Activity);
+            ui.set_view(View::Clean);
             ui.clean.begin(&report);
             ui.clean.ask();
             let actions = ui.show(root, &world);

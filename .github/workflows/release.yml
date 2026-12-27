@@ -4,9 +4,9 @@ name: Release
 # scripts/run.sh; this workflow does not compile or publish binaries for them, and it
 # publishes no source archive or separate checksum file. The one zip is the release.
 #
-# The gate is the same workflow a pull request runs, so a red check stops the build
-# before anything is attached to a release. The release is published only after that
-# zip is uploaded.
+# The gate is local: run `cargo xtask ci` before tagging. GitHub Actions runs this
+# workflow and nothing else — no pull-request check, no other build — and always publishes
+# the zip as the latest release.
 
 on:
   push:
@@ -29,15 +29,8 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  gate:
-    name: Gate
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-
   build:
     name: Windows x86_64 zip
-    needs: gate
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -84,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --title "ranger ${TAG}" --generate-notes
+            gh release create "$TAG" --draft --title "${VERSION}" --generate-notes
           fi
           # A rerun of the same tag must still leave exactly one zip, not accumulate
           # another copy or keep an old checksum/source asset beside it.
@@ -94,4 +87,4 @@ jobs:
             fi
           done < <(gh release view "$TAG" --json assets --jq '.assets[].name')
           gh release upload "$TAG" "dist/${ASSET}" --clobber
-          gh release edit "$TAG" --draft=false --latest
+          gh release edit "$TAG" --draft=false --latest --prerelease=false

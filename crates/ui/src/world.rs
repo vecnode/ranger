@@ -349,7 +349,11 @@ impl CleanSurface {
             parts.push(format!("{} too new", self.skipped_young));
         }
         if self.skipped_links > 0 {
-            parts.push(format!("{} links", self.skipped_links));
+            parts.push(format!(
+                "{} {}",
+                self.skipped_links,
+                if self.skipped_links == 1 { "link" } else { "links" }
+            ));
         }
         if self.skipped_devices > 0 {
             parts.push(format!("{} on another filesystem", self.skipped_devices));

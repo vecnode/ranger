@@ -1,6 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
+# The root-level shortcuts (`cargo run`, `cargo build --release`) mean the application
+# itself, not the workspace's helper binary or one of its libraries. Everything else stays
+# reachable with `-p` or `--workspace`.
+default-members = ["apps/vn-ranger"]
 
 [workspace.package]
 version = "0.2.0"
@@ -98,10 +102,11 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 2
 
-# CI compiles the same code without the development concessions. Optimising every
-# dependency is what makes the application feel right to run, and what makes a check
-# take minutes: egui, wgpu and naga are most of the tree. This profile compiles them
-# unoptimised and keeps line tables, so a failing test still says where.
+# The local gate (`cargo xtask ci`) compiles the same code without the development
+# concessions. Optimising every dependency is what makes the application feel right to
+# run, and what makes a check take minutes: egui, wgpu and naga are most of the tree.
+# This profile compiles them unoptimised and keeps line tables, so a failing test still
+# says where.
 [profile.ci]
 inherits = "dev"
 opt-level = 0

@@ -34,7 +34,7 @@ impl Ui {
                 ui,
                 "Nothing checked yet",
                 "Run a check to compare the files, processes, startup items and sockets this \
-                 account can see with the local signatures and rules. Nothing is changed by a check.",
+                 ranger can see with the local signatures and rules. Nothing is changed by a check.",
             );
             if widgets::primary_button(ui, "Run the first check").clicked() {
                 actions.push(Action::Scan);
@@ -429,14 +429,14 @@ fn antivirus_check_summary(ui: &mut egui::Ui, world: &crate::World, snapshot: &S
             .color(palette.text),
     );
     ui.add_space(4.0);
-    let account = if world.elevated {
-        "Administrator account"
+    let scope = if world.elevated {
+        "With administrator rights"
     } else {
-        "Standard account"
+        "Without elevation"
     };
     ui.label(
         RichText::new(format!(
-            "{account} · {}. Ranger looked at the files, processes, startup items and listening \
+            "{scope} · {}. Ranger looked at the files, processes, startup items and listening \
              sockets it can see.",
             duration(snapshot.duration_ms)
         ))
@@ -449,10 +449,20 @@ fn antivirus_check_summary(ui: &mut egui::Ui, world: &crate::World, snapshot: &S
             vnr_core::builtin_rules().len() + world.packs.active.as_ref().map_or(0, |pack| pack.rules);
         ui.label(
             RichText::new(format!(
-                "{rules} rules · {} hash signatures · {} signature match(es) · {} finding(s) overall",
+                "{} · {} hash {} · {} · {} overall",
+                plural(rules, "rule", "rules"),
                 snapshot.signatures.loaded,
-                snapshot.signatures.matches.len(),
-                world.findings.len()
+                if snapshot.signatures.loaded == 1 {
+                    "signature"
+                } else {
+                    "signatures"
+                },
+                plural(
+                    snapshot.signatures.matches.len(),
+                    "signature match",
+                    "signature matches"
+                ),
+                plural(world.findings.len(), "finding", "findings")
             ))
             .size(theme::CAPTION)
             .color(palette.text_3),
@@ -534,7 +544,7 @@ fn antivirus_side(ui: &mut egui::Ui, world: &crate::World, snapshot: &Snapshot) 
         limit_line(
             ui,
             icons::Icon::Lock,
-            "A standard account cannot see every service, other users' startup items or their sockets.",
+            "Without elevation ranger cannot see every service, other users' startup items or their sockets.",
         );
         limit_line(
             ui,
@@ -748,4 +758,9 @@ fn duration(milliseconds: u64) -> String {
         let seconds = milliseconds as f64 / 1000.0;
         format!("{seconds:.1} s")
     }
+}
+
+/// A count and its noun, without the "(s)" a template would leave.
+fn plural(value: usize, one: &str, many: &str) -> String {
+    format!("{value} {}", if value == 1 { one } else { many })
 }

@@ -11,9 +11,9 @@
 //! sentence Settings shows about it.
 //!
 //! **One entry per machine is a promise with a migration cost.** Before this port the
-//! Windows backend used a `Run` registry value called `vn-ranger`, and the macOS and Linux
+//! Windows backend used a `Run` registry value called `ranger`, and the macOS and Linux
 //! backends used files called `dev.vecnode.ranger.*`. The shared mechanism writes and
-//! reads only `vn-ranger.cmd` / `vn-ranger.plist` / `vn-ranger.desktop`, so an entry
+//! reads only `ranger.cmd` / `ranger.plist` / `ranger.desktop`, so an entry
 //! written by 0.1.8 reads as absent here and has to be turned off in the old build once.
 //! The port notes record it.
 
@@ -21,7 +21,7 @@
 use std::path::Path;
 
 /// The entry's name, and the file stem of the entry the platform writes.
-pub const NAME: &str = "vn-ranger";
+pub const NAME: &str = "ranger";
 
 /// The flag a login launch carries, so the window starts in the status area rather than in
 /// the middle of whatever the person was doing.
@@ -120,22 +120,22 @@ mod tests {
 
     #[test]
     fn the_name_is_one_the_suite_owns_and_the_platform_accepts() {
-        assert_eq!(NAME, "vn-ranger");
+        assert_eq!(NAME, "ranger");
         assert_eq!(BACKGROUND_FLAG, "--background");
         // The foundation validates an application name; ranger's must pass it, or the
         // toggle would fail on the platform that builds the entry.
-        vn_platform::autostart::entry(NAME, Path::new("/opt/vn-ranger"), &[])
+        vn_platform::autostart::entry(NAME, Path::new("/opt/ranger"), &[])
             .expect("the name is a valid entry stem");
     }
 
     #[test]
     fn the_location_names_the_file_and_the_command() {
         let location = Location {
-            at: "/home/me/.config/autostart/vn-ranger.desktop".to_owned(),
-            command: command_for(Path::new("/opt/vn-ranger")),
+            at: "/home/me/.config/autostart/ranger.desktop".to_owned(),
+            command: command_for(Path::new("/opt/ranger")),
         };
-        assert!(location.at.ends_with("vn-ranger.desktop"));
-        assert_eq!(location.command, "\"/opt/vn-ranger\" --background");
+        assert!(location.at.ends_with("ranger.desktop"));
+        assert_eq!(location.command, "\"/opt/ranger\" --background");
         assert!(State::On(location).is_on());
         assert!(!State::Off.is_on());
     }

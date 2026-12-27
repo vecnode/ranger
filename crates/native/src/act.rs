@@ -345,7 +345,7 @@ pub fn clean(
 
 /// Whether a clean would remove anything at all, for a caller that wants to ask first.
 #[must_use]
-pub fn clean_preview(surface: Surface, now_unix: u64, cancel: &dyn Fn() -> bool) -> clean::Preview {
+pub fn clean_preview(surface: Surface, now_unix: u64, cancel: &(dyn Fn() -> bool + Sync)) -> clean::Preview {
     clean::preview(surface, now_unix, cancel)
 }
 

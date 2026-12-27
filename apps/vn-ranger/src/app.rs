@@ -111,7 +111,7 @@ impl App {
             None => None,
             Some(Ok(soak)) => Some(soak),
             Some(Err(reason)) => {
-                eprintln!("vn-ranger: {reason}");
+                eprintln!("ranger: {reason}");
                 None
             }
         };
@@ -197,8 +197,14 @@ impl App {
         // instead of flashing paper for one frame, and the first title-bar message carries
         // the right theme.
         ui.apply_theme(&cc.egui_ctx);
-        if let Some(view) = settings.view.as_deref().and_then(vnr_ui::View::from_label) {
+        if let Some((view, scout, antivirus)) = settings.view.as_deref().and_then(vnr_ui::View::from_saved) {
             ui.set_view(view);
+            if let Some(tab) = scout {
+                ui.set_scout_tab(tab);
+            }
+            if let Some(tab) = antivirus {
+                ui.set_antivirus_tab(tab);
+            }
         }
         let watch = worker::WatchService::start(cc.egui_ctx.clone());
         let journal_path = vnr_native::paths::journal_path();
@@ -225,7 +231,7 @@ impl App {
         }
         if world.error.is_none() {
             let _ = journal.record(Draft::event("session started").with_reason(&format!(
-                "vn-ranger {} · journal schema {}",
+                "ranger {} · journal schema {}",
                 env!("CARGO_PKG_VERSION"),
                 vnr_core::journal::ENTRY_SCHEMA
             )));
@@ -733,7 +739,20 @@ impl App {
         self.world.clean_running = false;
         self.clean_run = report.run;
         self.clean_previews = previews;
+        let entries: usize = report.surfaces.iter().map(vnr_ui::CleanSurface::entries).sum();
+        let bytes: u64 = report.surfaces.iter().map(vnr_ui::CleanSurface::bytes).sum();
         self.world.clean = Some(report);
+        self.world.error = None;
+        self.world.notice = Some(if entries == 0 {
+            "A dry run walked every allowlisted folder and found nothing past the age each \
+             surface keeps. It wrote nothing."
+                .to_owned()
+        } else {
+            format!(
+                "A dry run counted {entries} entries, {}. Nothing was removed and nothing was recorded.",
+                vn_core::bytes::format_bytes(bytes)
+            )
+        });
     }
 
     /// Put the icon in the status area, once, on the first frame.
@@ -1581,33 +1600,7 @@ impl App {
             Action::RemoveStartup { id } => self.remove_startup(&id),
             Action::AddStartup { name, command } => self.add_startup(&name, &command),
             Action::PreviewClean => {
-                let started = std::time::Instant::now();
                 self.refresh_clean(true);
-                let (entries, bytes) = self.world.clean.as_ref().map_or((0, 0), |report| {
-                    report
-                        .surfaces
-                        .iter()
-                        .fold((0_usize, 0_u64), |(entries, bytes), surface| {
-                            (
-                                entries.saturating_add(surface.entries()),
-                                bytes.saturating_add(surface.bytes()),
-                            )
-                        })
-                });
-                let elapsed = started.elapsed().as_millis();
-                self.world.error = None;
-                self.world.notice = Some(if entries == 0 {
-                    format!(
-                        "A dry run walked every allowlisted folder in {elapsed} ms and found \
-                         nothing past the age each surface keeps. It wrote nothing."
-                    )
-                } else {
-                    format!(
-                        "A dry run counted {entries} entries, {}, in {elapsed} ms. Nothing was \
-                         removed and nothing was recorded.",
-                        vn_core::bytes::format_bytes(bytes)
-                    )
-                });
             }
             Action::CleanSelected(choices) => {
                 let now = now_unix();
@@ -1820,7 +1813,11 @@ impl eframe::App for App {
         for action in actions {
             self.apply(action, &ctx);
         }
-        if self.world.busy() {
+        if self.world.busy()
+            || self.world.clean_running
+            || self.world.content.running
+            || self.world.deep.running
+        {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
     }

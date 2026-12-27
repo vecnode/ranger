@@ -13,7 +13,7 @@ const FINDING_LIMIT: usize = 40;
 pub fn to_markdown(snapshot: &Snapshot, findings: &[Finding]) -> String {
     let counts = snapshot.counts();
     let mut out = String::new();
-    out.push_str("# vn-ranger report\n\n");
+    out.push_str("# ranger report\n\n");
     let _ = writeln!(
         out,
         "Generated {} on {} {} ({}).",

@@ -1,4 +1,4 @@
-//! vn-ranger's egui interface.
+//! ranger's egui interface.
 //!
 //! The interface draws a [`World`] and returns [`Action`]s. It does not scan, read a
 //! configuration file or start a process: the shell does those things and hands the
@@ -18,16 +18,18 @@ pub mod look;
 pub mod views;
 
 mod act;
-
+mod activity;
+mod antivirus;
 mod clean;
-
+mod home;
+mod scout;
 mod world;
 
 pub use look::BRAND;
 pub use world::{
-    Action, AutostartState, CleanChoice, CleanItem, CleanReport, CleanSurface, ContentReport, ContentScan,
-    DeepCheck, DeepSummary, JournalRow, KeyRow, Live, PackRow, Packs, QuarantineRow, ScanState, TrayState,
-    View, WatchReport, World,
+    Action, AntivirusTab, AutostartState, CleanChoice, CleanItem, CleanReport, CleanSurface, ContentReport,
+    ContentScan, DeepCheck, DeepSummary, JournalRow, KeyRow, Live, PackRow, Packs, QuarantineRow, ScanState,
+    ScoutTab, TrayState, View, WatchReport, World,
 };
 
 // The theme, the widget vocabulary, the icon set and the typefaces are the suite's, not this
@@ -51,7 +53,7 @@ use widgets::Tone;
 const ACTION_HEIGHT: f32 = 26.0;
 
 /// Where the project lives. Shown, never fetched: ranger has no network code.
-const PROJECT_URL: &str = "https://github.com/vecnode/vn-ranger";
+const PROJECT_URL: &str = "https://github.com/vecnode/ranger";
 
 /// How often the shell polls the process table, in seconds.
 ///
@@ -247,6 +249,10 @@ impl ChangeFilter {
 /// The interface's own state: what is on screen, not what is true about the machine.
 pub struct Ui {
     pub(crate) view: View,
+    /// Which evidence tab inside Scout is showing.
+    pub(crate) scout_tab: ScoutTab,
+    /// Which tab inside Antivirus is showing.
+    pub(crate) antivirus_tab: AntivirusTab,
     pub(crate) search: String,
     pub(crate) selected_process: Option<u32>,
     pub(crate) selected_autorun: Option<String>,
@@ -254,8 +260,7 @@ pub struct Ui {
     pub(crate) confirm_elevate: bool,
     pub(crate) dark: bool,
     /// The suite's chrome: the top bar, the rail, the page header, the notice and the
-    /// theme switch. Built on the first frame and rebuilt when a page or the palette asks
-    /// for another one, because the chrome owns navigation and has no setter for it.
+    /// theme switch. Built on the first frame and then steered with the shell's setters.
     chrome: Option<Chrome>,
     pub(crate) open_path: Option<String>,
     /// When the last poll arrived, on egui's clock. `None` until one has.
@@ -277,6 +282,10 @@ pub struct Ui {
     finding_severity: Option<vnr_core::Severity>,
     finding_query: String,
     finding_sort: FindingSort,
+    /// The finding whose full evidence is open in a dialog, if any.
+    finding_review: Option<vnr_core::Finding>,
+    /// How many compact finding rows the current list shows before "Show more".
+    finding_limit: usize,
     /// What a person has pasted into the trust form, and the fingerprint they typed.
     pub(crate) pack_public: String,
     pub(crate) pack_print: String,
@@ -306,6 +315,8 @@ struct PaletteEntry {
 /// What choosing a palette row does.
 enum PaletteHit {
     View(View),
+    ScoutTab(ScoutTab),
+    AntivirusTab(AntivirusTab),
     Process(u32),
     Autorun(String),
     Finding(String),
@@ -317,7 +328,7 @@ enum PaletteHit {
 pub fn meta() -> AppMeta {
     AppMeta {
         brand: look::BRAND,
-        app_id: "vn-ranger",
+        app_id: "ranger",
         version: env!("CARGO_PKG_VERSION"),
     }
 }
@@ -332,15 +343,16 @@ impl Ui {
         fonts::install(ctx);
         theme::install(ctx, look::BRAND);
         Self {
-            view: View::Overview,
+            view: View::Home,
+            scout_tab: ScoutTab::Processes,
+            antivirus_tab: AntivirusTab::Findings,
             search: String::new(),
             selected_process: None,
             selected_autorun: None,
             only_public: false,
             confirm_elevate: false,
-            // Paper is what a new installation opens on. Dark is one choice away, and the
-            // choice is remembered once it is made.
-            dark: false,
+            // app-core 0.8 opens dark. Light is one click away and the choice is remembered.
+            dark: true,
             chrome: None,
             open_path: None,
             led_flash: None,
@@ -357,12 +369,14 @@ impl Ui {
             finding_severity: None,
             finding_query: String::new(),
             finding_sort: FindingSort::Severity,
+            finding_review: None,
+            finding_limit: 12,
             pack_public: String::new(),
             pack_print: String::new(),
             process_sort: SortKey::Name,
             process_sort_desc: false,
             process_filter: ProcessFilter::All,
-            process_group: ProcessGrouping::Name,
+            process_group: ProcessGrouping::None,
             process_expanded: std::collections::HashSet::new(),
             autorun_scope: None,
             show_disabled: true,
@@ -405,7 +419,9 @@ impl Ui {
     /// the new mode so the frame it draws is the frame the person asked for.
     pub fn set_dark(&mut self, dark: bool) {
         self.dark = dark;
-        self.chrome = None;
+        if let Some(chrome) = self.chrome.as_mut() {
+            chrome.set_dark(dark);
+        }
     }
 
     /// Apply the palette now, before the first frame.
@@ -415,12 +431,26 @@ impl Ui {
     /// message to the native title bar, which is why the palette has to be in force by then.
     pub fn apply_theme(&mut self, ctx: &egui::Context) {
         theme::apply(ctx, self.dark);
+        look::apply_button_surfaces(ctx);
     }
 
     /// Apply the view loaded from the settings file.
     pub fn set_view(&mut self, view: View) {
         self.view = view;
-        self.chrome = None;
+        if let Some(chrome) = self.chrome.as_mut() {
+            chrome.set_screen(view);
+        }
+    }
+
+    /// Apply a Scout evidence tab, for a caller that arrives at Scout from a link or a
+    /// saved session.
+    pub fn set_scout_tab(&mut self, tab: ScoutTab) {
+        self.scout_tab = tab;
+    }
+
+    /// Apply an Antivirus tab.
+    pub fn set_antivirus_tab(&mut self, tab: AntivirusTab) {
+        self.antivirus_tab = tab;
     }
 
     /// The theme currently on screen.
@@ -485,38 +515,25 @@ impl Ui {
             status_bar(ui, world, led, &status_actions, &project_rect, &project);
         };
 
-        // The filter field is the page header's tool on the three table pages. The string is
-        // moved out for the frame, edited through the cell by the header, and handed back to
-        // the page before it draws, so a keystroke filters the same frame it is typed.
-        let header_page = View::from_slug(chrome.screen_slug()).unwrap_or(self.view);
-        let search = RefCell::new(std::mem::take(&mut self.search));
-        let header_tools = |ui: &mut egui::Ui| {
-            if matches!(header_page, View::Processes | View::Startup | View::Listeners) {
-                widgets::search_field(ui, &mut search.borrow_mut(), "Filter…", 230.0);
-            }
-        };
-
         let notice = world.notice.clone().map(Notice::info);
         let view = chrome::View::<View> {
             badges: Some(&badges),
             status: Some(&status),
-            header_tools: Some(&header_tools),
+            header_tools: None,
             busy: world.busy(),
             notice,
         };
-        let view_before_draw = self.view;
+        let screen_before = View::from_slug(chrome.screen_slug()).unwrap_or(self.view);
         let mut actions = Vec::new();
         let output = {
             let mut page = |ui: &mut egui::Ui, screen: View| {
                 self.view = screen;
-                self.search = search.borrow().clone();
                 let mut page_actions = Vec::new();
                 self.draw_view(ui, world, &mut page_actions, screen);
                 page_actions
             };
             chrome.show(root, &view, &mut page)
         };
-        self.search = search.into_inner();
         self.project_rect = project_rect.get();
         if project.get() {
             self.project_open = true;
@@ -527,17 +544,15 @@ impl Ui {
             match event {
                 ShellEvent::SetScreen(screen) => {
                     self.view = screen;
-                    actions.push(Action::SetView(screen));
+                    chrome.set_screen(screen);
                 }
                 ShellEvent::SetDark(dark) => {
                     self.dark = dark;
+                    chrome.set_dark(dark);
                     actions.push(Action::SetDark(dark));
                 }
                 ShellEvent::DismissNotice => actions.push(Action::DismissNotice),
             }
-        }
-        if self.view != view_before_draw {
-            actions.push(Action::SetView(self.view));
         }
         if let Some(path) = self.open_path.take() {
             actions.push(Action::OpenPath(path));
@@ -553,36 +568,44 @@ impl Ui {
         self.palette(&ctx, world, &mut actions);
         self.toast(&ctx, world);
 
-        // The command palette can ask for another page, and the page callback can too. The
-        // chrome has no setter for its screen, so a request rebuilds it once, at the end of
-        // the frame, opening on the page that was asked for.
-        let current = View::from_slug(chrome.screen_slug()).unwrap_or(self.view);
-        let target = if self.view != view_before_draw {
-            self.view
-        } else {
-            current
-        };
-        if self.view != view_before_draw || chrome.is_dark() != self.dark {
-            self.view = target;
-            self.chrome = Some(self.chrome_for(target, self.dark));
-        } else {
-            self.chrome = Some(chrome);
+        // A page or the palette can ask for another view by returning Action::SetView. Take
+        // the last such request as the destination, so the chrome, the page and the saved
+        // preference all move together.
+        if let Some(view) = actions.iter().rev().find_map(|action| match action {
+            Action::SetView(view) => Some(*view),
+            _ => None,
+        }) {
+            self.view = view;
         }
+        let chrome_screen = View::from_slug(chrome.screen_slug()).unwrap_or(self.view);
+        if chrome_screen != self.view {
+            chrome.set_screen(self.view);
+        }
+        if chrome.is_dark() != self.dark {
+            chrome.set_dark(self.dark);
+        }
+        if self.view != screen_before
+            && !actions
+                .iter()
+                .any(|action| matches!(action, Action::SetView(view) if *view == self.view))
+        {
+            actions.push(Action::SetView(self.view));
+        }
+        // The shell applies the suite theme again when the light/dark choice changes; that
+        // resets egui's own widget fills. Put the palette back after the frame so the next
+        // one draws raw egui buttons in app-core's surfaces rather than its neutral grey.
+        look::apply_button_surfaces(&ctx);
+        self.chrome = Some(chrome);
         actions
     }
 
     fn draw_view(&mut self, ui: &mut egui::Ui, world: &World, actions: &mut Vec<Action>, view: View) {
         match view {
-            View::Overview => self.overview(ui, world, actions),
-            View::Findings => self.findings(ui, world, actions),
-            View::Packs => self.packs(ui, world, actions),
-            View::Processes => self.processes(ui, world),
-            View::Startup => self.startup(ui, world, actions),
-            View::Listeners => self.listeners(ui, world),
-            View::Changes => self.changes(ui, world, actions),
+            View::Home => self.home(ui, world, actions),
             View::Clean => self.clean(ui, world, actions),
-            View::Actions => act::view(ui, world, &mut self.purge_ask, &mut self.clean, actions),
-            View::Report => self.report(ui, world, actions),
+            View::Antivirus => self.antivirus(ui, world, actions),
+            View::Scout => self.scout(ui, world, actions),
+            View::Activity => self.activity(ui, world, actions),
             View::Settings => self.settings(ui, world, actions),
         }
     }
@@ -647,12 +670,12 @@ impl Ui {
         if !self.project_open {
             return;
         }
-        let (_, open) = dialog(ctx, "About vn-ranger", 420.0, |ui| {
+        let (_, open) = dialog(ctx, "About ranger", 420.0, |ui| {
             ui.horizontal(|ui| {
                 vn_ui::brand::tile_inline(ui, 56.0, &look::BRAND.mark);
                 ui.add_space(8.0);
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("vn-ranger").size(16.0).family(fonts::semibold()));
+                    ui.label(RichText::new("ranger").size(16.0).family(fonts::semibold()));
                     ui.label(
                         RichText::new("A quiet ranger for your machine.")
                             .size(11.5)
@@ -779,18 +802,30 @@ impl Ui {
         {
             match &entry.hit {
                 PaletteHit::View(view) => self.view = *view,
+                PaletteHit::ScoutTab(tab) => {
+                    self.view = View::Scout;
+                    self.scout_tab = *tab;
+                    self.search.clear();
+                }
+                PaletteHit::AntivirusTab(tab) => {
+                    self.view = View::Antivirus;
+                    self.antivirus_tab = *tab;
+                }
                 PaletteHit::Process(pid) => {
-                    self.view = View::Processes;
+                    self.view = View::Scout;
+                    self.scout_tab = ScoutTab::Processes;
                     self.selected_process = Some(*pid);
                     self.search.clear();
                 }
                 PaletteHit::Autorun(id) => {
-                    self.view = View::Startup;
+                    self.view = View::Scout;
+                    self.scout_tab = ScoutTab::Startup;
                     self.selected_autorun = Some(id.clone());
                     self.search.clear();
                 }
                 PaletteHit::Finding(title) => {
-                    self.view = View::Findings;
+                    self.view = View::Antivirus;
+                    self.antivirus_tab = AntivirusTab::Findings;
                     self.finding_query = title.clone();
                     self.finding_severity = None;
                 }
@@ -808,6 +843,18 @@ impl Ui {
                 hit: PaletteHit::View(*view),
             })
             .collect();
+        for tab in ScoutTab::ALL {
+            entries.push(PaletteEntry {
+                label: format!("Go to Scout › {}", tab.label()),
+                hit: PaletteHit::ScoutTab(tab),
+            });
+        }
+        for tab in AntivirusTab::ALL {
+            entries.push(PaletteEntry {
+                label: format!("Go to Antivirus › {}", tab.label()),
+                hit: PaletteHit::AntivirusTab(tab),
+            });
+        }
         for process in world.processes().iter().take(200) {
             entries.push(PaletteEntry {
                 label: format!("Process · {} (pid {})", process.name, process.pid),
@@ -1124,20 +1171,25 @@ fn status_bar(
     // while something is happening; a deep scan is the one that reads bytes and takes a
     // while, so it is named.
     ui.add_enabled_ui(!world.busy(), |ui| {
-        ui.menu_button("Size", |ui| {
-            for profile in vnr_core::ScanProfile::ALL {
-                if ui
-                    .button(profile.label())
-                    .on_hover_text(profile.one_line())
-                    .clicked()
-                {
-                    actions.borrow_mut().push(Action::ScanProfile(profile));
-                    ui.close();
+        ui.scope(|ui| {
+            look::quiet_controls(ui);
+            let button = egui::Button::new(RichText::new("Size").size(look::QUIET_TEXT))
+                .frame_when_inactive(false)
+                .min_size(vec2(0.0, ACTION_HEIGHT));
+            let (response, _) = egui::menu::MenuButton::from_button(button).ui(ui, |ui| {
+                for profile in vnr_core::ScanProfile::ALL {
+                    if ui
+                        .button(profile.label())
+                        .on_hover_text(profile.one_line())
+                        .clicked()
+                    {
+                        actions.borrow_mut().push(Action::ScanProfile(profile));
+                        ui.close();
+                    }
                 }
-            }
-        })
-        .response
-        .on_hover_text("How much a scan reads");
+            });
+            response.on_hover_text("How much a scan reads");
+        });
     });
     if world.poll_enabled && world.poll_led {
         poll_led(ui, led);
@@ -1223,59 +1275,44 @@ fn poll_led(ui: &mut egui::Ui, state: LedState) {
 
 /// What each rail item counts. The shell's badge is one number per screen.
 struct Counters {
-    findings: Option<usize>,
+    antivirus: Option<usize>,
     processes: Option<usize>,
-    startup: Option<usize>,
-    listeners: Option<usize>,
-    changes: Option<usize>,
-    packs: Option<usize>,
     clean: Option<usize>,
-    actions: Option<usize>,
+    quarantine: Option<usize>,
 }
 
 impl Counters {
     fn from_world(world: &World) -> Self {
-        let findings = world.snapshot().map(|_| {
+        let antivirus = world.snapshot().map(|snapshot| {
             world
                 .findings
                 .iter()
                 .filter(|finding| finding.severity == vnr_core::Severity::Attention)
                 .count()
+                .saturating_add(snapshot.signatures.matches.len())
         });
         let measured = world.snapshot().is_some() || world.live.is_some();
         let processes = measured.then(|| world.processes().len());
-        let startup = world.snapshot().map(|snapshot| snapshot.autoruns.len());
-        let listeners = world.snapshot().map(|snapshot| snapshot.listeners.len());
-        let changes = world.baseline.as_ref().map(|_| world.changes.len());
-        let packs = world.packs.active.as_ref().map(|pack| pack.rules);
         let clean = world
             .clean
             .as_ref()
             .map(|report| report.surfaces.iter().map(|surface| surface.entries()).sum());
         Self {
-            findings,
+            antivirus,
             processes,
-            startup,
-            listeners,
-            changes,
-            packs,
             clean,
             // The quarantine is a list the window already holds; zero is a real answer.
-            actions: Some(world.quarantine.len()),
+            quarantine: Some(world.quarantine.len()),
         }
     }
 
     fn count_for(&self, view: View) -> Option<usize> {
         match view {
-            View::Findings => self.findings,
-            View::Processes => self.processes,
-            View::Startup => self.startup,
-            View::Listeners => self.listeners,
-            View::Changes => self.changes,
-            View::Packs => self.packs,
+            View::Antivirus => self.antivirus,
+            View::Scout => self.processes,
             View::Clean => self.clean,
-            View::Actions => self.actions,
-            View::Overview | View::Report | View::Settings => None,
+            View::Activity => self.quarantine,
+            View::Home | View::Settings => None,
         }
     }
 }
@@ -1305,7 +1342,7 @@ pub(crate) const MESSAGE_HEIGHT: f32 = 0.5;
 fn message_card(ui: &mut egui::Ui, tone: Tone, text: &str) -> bool {
     let mut dismiss = false;
     let palette = look::palette(ui);
-    let (colour, background, border) = tone.colours(&palette);
+    let (colour, background, border) = widgets::colours(tone, &palette);
     egui::Frame::new()
         .fill(background)
         .stroke(egui::Stroke::new(1.0, border))
@@ -1323,7 +1360,18 @@ fn message_card(ui: &mut egui::Ui, tone: Tone, text: &str) -> bool {
                     });
                 ui.add_space(4.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕ dismiss").clicked() {
+                    let clicked = ui
+                        .scope(|ui| {
+                            look::quiet_controls(ui);
+                            ui.add(
+                                egui::Button::new(RichText::new("✕ dismiss").size(look::QUIET_TEXT))
+                                    .frame_when_inactive(false)
+                                    .min_size(vec2(0.0, 22.0)),
+                            )
+                            .clicked()
+                        })
+                        .inner;
+                    if clicked {
                         dismiss = true;
                     }
                 });
@@ -1484,7 +1532,7 @@ mod tests {
         egui::__run_test_ui(|root| {
             let ctx = root.ctx().clone();
             let mut ui = Ui::new(&ctx);
-            ui.set_view(View::Actions);
+            ui.set_view(View::Clean);
             ui.clean.begin(&report);
             ui.clean.toggle_open("win.temp");
             let actions = ui.show(root, &world);
@@ -1500,7 +1548,7 @@ mod tests {
         egui::__run_test_ui(|root| {
             let ctx = root.ctx().clone();
             let mut ui = Ui::new(&ctx);
-            ui.set_view(View::Actions);
+            ui.set_view(View::Clean);
             ui.clean.begin(&report);
             ui.clean.ask();
             let actions = ui.show(root, &world);
@@ -1536,9 +1584,9 @@ mod tests {
 
     #[test]
     fn the_rail_groups_cover_every_page() {
-        // Eleven pages in three labelled groups. A page added without a group would either
-        // repeat a label or disappear from the rail.
-        assert_eq!(View::ALL.len(), 11);
+        // Six job-shaped destinations in three labelled groups. A page added without a group
+        // would either repeat a label or disappear from the rail.
+        assert_eq!(View::ALL.len(), 6);
         assert_eq!(View::ALL.last(), Some(&View::Settings));
         let mut groups: Vec<&str> = Vec::new();
         for view in View::ALL {
@@ -1546,7 +1594,7 @@ mod tests {
                 groups.push(view.group());
             }
         }
-        assert_eq!(groups, ["Security", "Cleaning", "Settings"]);
+        assert_eq!(groups, ["Tasks", "Records", "System"]);
     }
 
     #[test]

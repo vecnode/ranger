@@ -1,11 +1,15 @@
 # AGENTS.md — guide for contributors and AI agents
 
-vn-ranger is a resident, local-only system ranger: it inventories what runs on a
+ranger is a resident, local-only system ranger: it inventories what runs on a
 machine, explains what is unusual, remembers a baseline, and — later, and carefully —
 quarantines and cleans. It is written in **Rust only**: a native egui/eframe
 application, with **no Tauri, Electron, webview or JavaScript build step**.
 
-**Status:** v0.1.9 is the port onto the shared foundation, `vn-core` v0.3.0: the window's
+**Status:** v0.2.0 is on the shared foundation `app-core` v0.8.0 after the ranger
+revamp: six rail destinations (Home, Clean, Antivirus, Scout, Activity, Settings), the
+Scout and Antivirus tabs, a dark-first palette, and the package and binary name `ranger`
+in the repository `vecnode/ranger`. The interface contract is [`docs/UI.md`](docs/UI.md)
+and the record is [`docs/PLAN-REVAMP.md`](docs/PLAN-REVAMP.md). Earlier the window's
 chrome and kit, the folders, the instance lock, the battery, the atomic replace, the
 autostart entry, time and the scan interval, the hex pattern engine and the executable
 header are the suite's. [`docs/PORT-NOTES.md`](docs/PORT-NOTES.md) records what was deleted,
@@ -173,7 +177,7 @@ The one exception to "never elevate" is a named operation the person asks for:
 
 - The window is unelevated. **Run an administrator scan** opens a consent screen.
 - The operating system asks for consent (UAC on Windows). Nothing is bypassed.
-- A second, short-lived copy runs `vn-ranger --elevated-scan <file>`, writes one
+- A second, short-lived copy runs `ranger --elevated-scan <file>`, writes one
   snapshot and exits. No service, no driver, no standing privilege.
 - The elevated copy cannot delete, quarantine or change configuration. If a future
   action needs that, it gets its own named operation, consent screen and journal entry.
@@ -186,7 +190,7 @@ helper that stays alive after its report is written.
 
 The workspace forbids it. If a platform API seems to need it, the binding belongs
 behind a safe, reviewed crate — or the feature waits. The safe wrappers in use are
-`winreg`, `netstat2`, `is_elevated`, `runas`, `cap-std` and `ksni`; each is a
+`winreg`, `netstat2`, `runas`, `cap-std` and `ksni`; each is a
 dependency, not a licence to write `unsafe` here.
 
 ## 3. Commands
@@ -207,10 +211,11 @@ cargo run --release -- --sigma rule.yml       # import one Sigma rule as a pack 
 ```
 
 The first build is the slow one: egui, wgpu and winit are most of the tree. After that,
-`cargo xtask ci` is the loop. CI checks run in the `ci` profile: the same code with
-dependencies unoptimised and no incremental state, so the Windows runner spends its
-time on our code rather than on re-optimising wgpu. `cargo run` keeps the `dev`
-profile, because a debug build of egui feels broken to use.
+`cargo xtask ci` is the loop. The gate is local and runs in the `ci` profile: the same
+code with dependencies unoptimised and no incremental state, so the time goes on our
+code rather than on re-optimising wgpu. `cargo run` keeps the `dev` profile, because a
+debug build of egui feels broken to use. On GitHub the only workflow is the release one:
+a `v*` tag builds the single Windows zip and marks it latest. There is no GitHub CI job.
 
 ## 4. Adding a collector
 
@@ -240,12 +245,12 @@ capability report.
 
 ## 5. Platform rules
 
-CI builds on Windows and type-checks Linux and macOS from that one runner. A push to
-`main` runs nothing; the pull request that brings a change to `main` runs the gate, and
-the release gate runs it again on the tagged commit. So a `#[cfg]` bug is caught by the
-cross-target clippy below, which is how you find it on the day you write it rather than
-the day you tag. An attribute on a **statement** deletes it on the other platforms, which
-can leave a binding unused, a variable unread or a branch unreachable:
+The gate is local. `cargo xtask ci` runs on Windows and type-checks Linux and macOS from
+that one machine; GitHub Actions runs only the release workflow on a `v*` tag, which
+builds the one Windows zip and marks it latest. Run the gate before you tag, so a
+`#[cfg]` bug is caught by the cross-target clippy below on the day you write it. An
+attribute on a **statement** deletes it on the other platforms, which can leave a
+binding unused, a variable unread or a branch unreachable:
 
 ```rust
 let mut out = vec![directory.join(command)];
@@ -255,7 +260,7 @@ if Path::new(command).extension().is_none() {
     out.push(/* … */);       // on Linux this whole block does not exist
 }
 
-out                          // …so `mut` is unused, and CI denies warnings
+out                          // …so `mut` is unused, and the gate denies warnings
 ```
 
 An attribute on an **item** — a function, a `use`, a `struct` — cannot do that. When
@@ -283,7 +288,7 @@ reads `/proc` directly, and macOS reports the collector as unavailable.
   noun; `color` only where it is a field name a person might type).
 - Comments explain *why*, never *what*. If a line needs a comment to say what it does,
   rewrite the line.
-- A doc comment on every public item; `missing_docs` is a warning and CI denies
+- A doc comment on every public item; `missing_docs` is a warning and the gate denies
   warnings.
 - Prefer a named constant over a literal, and a named type over a tuple.
 - A long function that is a sequence of UI statements is fine. A long function that is
@@ -346,8 +351,8 @@ the build resolves, which terms apply.
   `tray-icon` (MIT OR Apache-2.0) for one menu API on three platforms, and its `ksni`
   backend, which speaks StatusNotifierItem through the pure-Rust `zbus` and needs no
   toolkit installed on the user's machine.
-- OS access goes through a safe wrapper (`winreg`, `netstat2`, `is_elevated`, `runas`,
-  `sysinfo`, `plist`, `cap-std`), never through a hand-written FFI block.
+- OS access goes through a safe wrapper (`winreg`, `netstat2`, `runas`, `sysinfo`,
+  `cap-std`, or the suite's `vn-platform`), never through a hand-written FFI block.
 - **The action path's dependency is `cap-std`**, and it is not negotiable for
   convenience: it is what makes a traversal bug unrepresentable. **Signatures use
   `minisign-verify`**, one zero-dependency primitive for packs now and archives at 0.2.0.
@@ -361,11 +366,11 @@ the build resolves, which terms apply.
 Follow `docs/RELEASES.md`. The short version:
 
 - tag `vX.Y.Z`, release from the tag, non-draft;
-- Windows x86_64 only: `vn-ranger-<version>-windows-x86_64.zip`, one top-level directory;
-- `vn-ranger-<version>-source.zip`, the tagged tree with `scripts/run.sh` and
-  `scripts/run.bat`, for macOS and Linux;
-- `SHA256SUMS.txt` generated after every build;
-- never replace an asset on a published tag.
+- one Windows x86_64 zip per release: `ranger-<version>-windows-x86_64.zip`, with one
+  top-level directory (`ranger.exe`, `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md`);
+- no prebuilt macOS/Linux binaries, no source archive asset and no separate checksum
+  asset; those platforms build from the tagged source with `scripts/run.sh`;
+- a published tag is never moved; the zip keeps the same name on a rerun.
 
 Ranger does not update itself. vn-launcher does.
 

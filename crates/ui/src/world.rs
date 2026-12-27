@@ -10,67 +10,131 @@ use vnr_core::diff::Change;
 use vnr_core::timeline::Timeline;
 use vnr_core::{Finding, ProcessFact, Snapshot, Suppression};
 
-/// A surface in the application.
+/// A top-level destination in the application.
+///
+/// The rail is job-shaped: a person chooses what they want to do, not a collector or a
+/// database table. Process, Startup, Network and Changes are tabs inside [`View::Scout`],
+/// and the rule packs and signature database are tabs inside [`View::Antivirus`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
-    /// The state of the machine at a glance.
-    Overview,
-    /// What the rules observed, with the evidence.
-    Findings,
-    /// Which pack of rules is loaded, and which keys it trusts.
-    Packs,
-    /// Everything that is running.
-    Processes,
-    /// Everything that starts on its own.
-    Startup,
-    /// Everything that is listening.
-    Listeners,
-    /// What changed while ranger was watching.
-    Changes,
-    /// The places ranger knows how to clean, measured and not touched.
+    /// What needs a look, what was checked, and where to start.
+    Home,
+    /// Space in the places ranger is allowed to clear.
     Clean,
-    /// What ranger can act on: the quarantine and the journal.
-    Actions,
-    /// Export and read the scan.
-    Report,
+    /// Signature matches, rule findings and the local definitions behind them.
+    Antivirus,
+    /// Processes, Startup, Network and Changes in one evidence workspace.
+    Scout,
+    /// Quarantine, journal, reports and export.
+    Activity,
     /// Preferences, elevation and privacy.
     Settings,
 }
 
+/// The four evidence views inside [`View::Scout`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScoutTab {
+    /// Everything that is running.
+    #[default]
+    Processes,
+    /// Everything that starts on its own.
+    Startup,
+    /// Sockets waiting for a connection.
+    Network,
+    /// What changed since ranger opened, and since the baseline.
+    Changes,
+}
+
+impl ScoutTab {
+    /// Every Scout tab, in the order shown in the page.
+    pub const ALL: [Self; 4] = [Self::Processes, Self::Startup, Self::Network, Self::Changes];
+
+    /// The tab's label.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Processes => "Processes",
+            Self::Startup => "Startup",
+            Self::Network => "Network",
+            Self::Changes => "Changes",
+        }
+    }
+
+    /// The stable name used in links and the saved UI state.
+    #[must_use]
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Processes => "processes",
+            Self::Startup => "startup",
+            Self::Network => "network",
+            Self::Changes => "changes",
+        }
+    }
+
+    /// Look a tab up by its stable name.
+    #[must_use]
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tab| tab.slug() == slug)
+    }
+}
+
+/// The two views inside [`View::Antivirus`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AntivirusTab {
+    /// The latest check, signature matches and rule findings.
+    #[default]
+    Findings,
+    /// The signature database, the rule pack and the trust store.
+    Definitions,
+}
+
+impl AntivirusTab {
+    /// Every Antivirus tab, in order.
+    pub const ALL: [Self; 2] = [Self::Findings, Self::Definitions];
+
+    /// The tab's label.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Findings => "Findings",
+            Self::Definitions => "Definitions",
+        }
+    }
+
+    /// The stable name used in links and the saved UI state.
+    #[must_use]
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Findings => "findings",
+            Self::Definitions => "definitions",
+        }
+    }
+
+    /// Look a tab up by its stable name.
+    #[must_use]
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tab| tab.slug() == slug)
+    }
+}
+
 impl View {
-    /// Every view, in navigation order.
-    ///
-    /// The order is the rail's: two labelled groups, then the Settings row. A view added to
-    /// the end of this array without a group is caught by `the_rail_groups_cover_every_page`.
+    /// Every top-level destination, in navigation order.
     pub const ALL: &'static [View] = &[
-        View::Overview,
-        View::Findings,
-        View::Packs,
-        View::Processes,
-        View::Startup,
-        View::Listeners,
-        View::Changes,
+        View::Home,
         View::Clean,
-        View::Actions,
-        View::Report,
+        View::Antivirus,
+        View::Scout,
+        View::Activity,
         View::Settings,
     ];
 
     /// The rail group the view belongs to.
-    ///
-    /// Settings is a group of its own, but the rail draws it under a divider rather than
-    /// under a `SETTINGS` micro-label that would repeat the row's own name.
+    #[must_use]
     pub fn group(self) -> &'static str {
         match self {
-            Self::Overview
-            | Self::Findings
-            | Self::Packs
-            | Self::Processes
-            | Self::Startup
-            | Self::Listeners
-            | Self::Changes => "Security",
-            Self::Clean | Self::Actions | Self::Report => "Cleaning",
-            Self::Settings => "Settings",
+            Self::Home | Self::Clean | Self::Antivirus | Self::Scout => "Tasks",
+            Self::Activity => "Records",
+            Self::Settings => "System",
         }
     }
 
@@ -78,43 +142,64 @@ impl View {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Self::Overview => "Overview",
-            Self::Findings => "Findings",
-            Self::Packs => "Rule packs",
-            Self::Processes => "Processes",
-            Self::Startup => "Startup",
-            Self::Listeners => "Listeners",
-            Self::Changes => "Changes",
+            Self::Home => "Home",
             Self::Clean => "Clean",
-            Self::Actions => "Actions",
-            Self::Report => "Report",
+            Self::Antivirus => "Antivirus",
+            Self::Scout => "Scout",
+            Self::Activity => "Activity",
             Self::Settings => "Settings",
         }
     }
 
-    /// Look a view up by its label, for the saved interface state.
+    /// Look a view up by its label or by a name from an earlier release.
+    ///
+    /// This is the short form for a caller that only needs the page. The saved-state load
+    /// uses [`View::from_saved`] so a page that moved into a tab keeps its tab.
     #[must_use]
     pub fn from_label(label: &str) -> Option<Self> {
         Self::ALL
             .iter()
             .copied()
             .find(|view| view.label().eq_ignore_ascii_case(label.trim()))
+            .or_else(|| Self::from_saved(label).map(|saved| saved.0))
+    }
+
+    /// Resolve a saved view name, including every name the previous eleven-page rail wrote.
+    ///
+    /// The second and third values are the tab to land on when the name belonged to a page
+    /// that now lives inside Scout or Antivirus.
+    #[must_use]
+    pub fn from_saved(label: &str) -> Option<(Self, Option<ScoutTab>, Option<AntivirusTab>)> {
+        let label = label.trim().to_ascii_lowercase();
+        match label.as_str() {
+            "home" | "overview" => Some((Self::Home, None, None)),
+            "clean" => Some((Self::Clean, None, None)),
+            "antivirus" | "findings" => Some((Self::Antivirus, None, Some(AntivirusTab::Findings))),
+            "definitions" | "rule packs" | "rule-packs" | "packs" => {
+                Some((Self::Antivirus, None, Some(AntivirusTab::Definitions)))
+            }
+            "scout" => Some((Self::Scout, None, None)),
+            "processes" => Some((Self::Scout, Some(ScoutTab::Processes), None)),
+            "startup" => Some((Self::Scout, Some(ScoutTab::Startup), None)),
+            "listeners" | "network" => Some((Self::Scout, Some(ScoutTab::Network), None)),
+            "changes" => Some((Self::Scout, Some(ScoutTab::Changes), None)),
+            "activity" | "actions" | "report" => Some((Self::Activity, None, None)),
+            "settings" => Some((Self::Settings, None, None)),
+            _ => None,
+        }
     }
 
     /// The sentence under the view's heading.
     #[must_use]
     pub fn subtitle(self) -> &'static str {
         match self {
-            Self::Overview => "What is on this machine, right now.",
-            Self::Findings => "What the rules observed, and what they do not mean.",
-            Self::Packs => "The rules ranger loaded, and the keys it trusts to sign them.",
-            Self::Processes => "Every process this account can see.",
-            Self::Startup => "What runs without a person clicking it.",
-            Self::Listeners => "Sockets waiting for a connection.",
-            Self::Changes => "What changed since ranger opened, and since the baseline.",
-            Self::Clean => "The places ranger knows how to clean, measured before anything moves.",
-            Self::Actions => "What ranger has done, and what it can put back.",
-            Self::Report => "A record you can read, export and keep.",
+            Self::Home => "What ranger can see right now, and what needs a look.",
+            Self::Clean => "Space in the places ranger may clear. Nothing moves until you review it.",
+            Self::Antivirus => {
+                "Local signature checks and evidence-based findings, without a real-time shield."
+            }
+            Self::Scout => "What is running, what starts on its own, and what is listening.",
+            Self::Activity => "What ranger has done, what it recorded, and what can be put back.",
             Self::Settings => "How ranger runs, and what it will not do.",
         }
     }
@@ -127,16 +212,11 @@ impl vn_ui::screen::Screen for View {
 
     fn slug(self) -> &'static str {
         match self {
-            Self::Overview => "overview",
-            Self::Findings => "findings",
-            Self::Packs => "packs",
-            Self::Processes => "processes",
-            Self::Startup => "startup",
-            Self::Listeners => "listeners",
-            Self::Changes => "changes",
+            Self::Home => "home",
             Self::Clean => "clean",
-            Self::Actions => "actions",
-            Self::Report => "report",
+            Self::Antivirus => "antivirus",
+            Self::Scout => "scout",
+            Self::Activity => "activity",
             Self::Settings => "settings",
         }
     }
@@ -155,16 +235,11 @@ impl vn_ui::screen::Screen for View {
 
     fn icon(self) -> vn_ui::icons::Icon {
         match self {
-            Self::Overview => vn_ui::icons::Icon::Dashboard,
-            Self::Findings => vn_ui::icons::Icon::Shield,
-            Self::Packs => vn_ui::icons::Icon::Package,
-            Self::Processes => vn_ui::icons::Icon::Rows,
-            Self::Startup => vn_ui::icons::Icon::Play,
-            Self::Listeners => vn_ui::icons::Icon::Network,
-            Self::Changes => vn_ui::icons::Icon::Activity,
+            Self::Home => vn_ui::icons::Icon::Dashboard,
             Self::Clean => vn_ui::icons::Icon::Trash,
-            Self::Actions => vn_ui::icons::Icon::Lock,
-            Self::Report => vn_ui::icons::Icon::Document,
+            Self::Antivirus => vn_ui::icons::Icon::Shield,
+            Self::Scout => vn_ui::icons::Icon::Chip,
+            Self::Activity => vn_ui::icons::Icon::Activity,
             Self::Settings => vn_ui::icons::Icon::Sliders,
         }
     }
@@ -274,7 +349,11 @@ impl CleanSurface {
             parts.push(format!("{} too new", self.skipped_young));
         }
         if self.skipped_links > 0 {
-            parts.push(format!("{} links", self.skipped_links));
+            parts.push(format!(
+                "{} {}",
+                self.skipped_links,
+                if self.skipped_links == 1 { "link" } else { "links" }
+            ));
         }
         if self.skipped_devices > 0 {
             parts.push(format!("{} on another filesystem", self.skipped_devices));
@@ -822,4 +901,42 @@ pub enum Action {
     OpenPath(String),
     /// Close the application.
     Quit,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_old_page_label_still_reaches_a_destination() {
+        for label in [
+            "Overview",
+            "Findings",
+            "Rule packs",
+            "Processes",
+            "Startup",
+            "Listeners",
+            "Changes",
+            "Clean",
+            "Actions",
+            "Report",
+            "Settings",
+        ] {
+            assert!(View::from_saved(label).is_some(), "{label} was lost");
+        }
+        assert_eq!(View::from_saved("unknown").map(|saved| saved.0), None);
+    }
+
+    #[test]
+    fn old_pages_keep_the_tab_they_moved_into() {
+        assert_eq!(
+            View::from_saved("Listeners").map(|saved| saved.1),
+            Some(Some(ScoutTab::Network))
+        );
+        assert_eq!(
+            View::from_saved("Rule packs").map(|saved| saved.2),
+            Some(Some(AntivirusTab::Definitions))
+        );
+        assert_eq!(View::from_saved("Clean").map(|saved| saved.0), Some(View::Clean));
+    }
 }

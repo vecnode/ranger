@@ -109,7 +109,7 @@ mod tests {
             .read(
                 Hive::LocalMachine,
                 View::SixtyFour,
-                r"Software\vn-ranger\this key does not exist",
+                r"Software\ranger\this key does not exist",
                 0,
                 None,
             )

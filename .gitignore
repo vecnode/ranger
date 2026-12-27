@@ -1,6 +1,7 @@
 # Build output
 /target
 /target-crt
+/dist
 **/*.rs.bk
 
 # Editor and OS noise

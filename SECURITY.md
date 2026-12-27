@@ -8,7 +8,7 @@ promises are enforced rather than merely intended.
 
 Use GitHub's private vulnerability reporting:
 
-<https://github.com/vecnode/vn-ranger/security/advisories/new>
+<https://github.com/vecnode/ranger/security/advisories/new>
 
 Do not open a public issue for a vulnerability, and do not attach live malware samples
 to a public thread. If a sample is necessary to reproduce the problem, say so in the

@@ -129,7 +129,7 @@ mod tests {
         let pair = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
         let pack = "{\"schema\":1}".to_owned();
         let signature =
-            minisign::sign(None, &pair.sk, pack.as_bytes(), Some("vn-ranger test pack"), None).unwrap();
+            minisign::sign(None, &pair.sk, pack.as_bytes(), Some("ranger test pack"), None).unwrap();
         (pair.pk.to_base64(), pack, signature.to_string())
     }
 

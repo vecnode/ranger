@@ -1,6 +1,6 @@
 [package]
 name = "vnr-ui"
-description = "vn-ranger's egui interface: the window, the shell's chrome and the views"
+description = "ranger's egui interface: the window, the shell's chrome and the views"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

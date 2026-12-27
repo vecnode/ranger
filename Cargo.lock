@@ -240,7 +240,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -251,7 +251,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -282,7 +282,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -805,7 +805,7 @@ dependencies = [
  "maybe-owned",
  "rustix 1.1.5",
  "rustix-linux-procfs",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "winx",
 ]
 
@@ -1449,7 +1449,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1840,7 +1840,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2721,15 +2721,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 
 [[package]]
-name = "is_elevated"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5299060ff5db63e788015dcb9525ad9b84f4fd9717ed2cbdeba5018cbf42f9b5"
-dependencies = [
- "winapi",
-]
-
-[[package]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3251,7 +3242,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "png",
  "thiserror 2.0.21",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4013,7 +4004,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4245,9 +4236,9 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plist"
-version = "1.10.1"
+version = "1.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2896bade328c13f7042a297ea5ac5b0951f6cf989dea5f32c2fd98da398195cb"
+checksum = "cb7a42747bbcc4374e6922a15040dccacf720e4ce48a77e668f7116b9aa19a0a"
 dependencies = [
  "base64",
  "indexmap",
@@ -4580,6 +4571,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca45419789ae5a7899559e9512e58ca889e41f04f1f2445e9f4b290ceccd1d08"
 
 [[package]]
+name = "ranger"
+version = "0.2.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "env_logger",
+ "log",
+ "opener",
+ "serde_json",
+ "vn-core",
+ "vn-shell",
+ "vnr-core",
+ "vnr-native",
+ "vnr-ui",
+]
+
+[[package]]
 name = "raw-window-handle"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4838,7 +4846,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5368,7 +5376,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.5",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5574,7 +5582,7 @@ dependencies = [
  "once_cell",
  "png",
  "thiserror 2.0.21",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5617,7 +5625,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5732,8 +5740,8 @@ checksum = "051eb1abcf10076295e815102942cc58f9d5e3b4560e46e53c21e8ff6f3af7b1"
 
 [[package]]
 name = "vn-binary"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.8.0"
+source = "git+https://github.com/vecnode/app-core?tag=v0.8.0#f93d0e967290b421fb001eb81d5ca7f8a20f0957"
 dependencies = [
  "object 0.40.0",
  "sha2 0.11.1",
@@ -5742,21 +5750,21 @@ dependencies = [
 
 [[package]]
 name = "vn-core"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.8.0"
+source = "git+https://github.com/vecnode/app-core?tag=v0.8.0#f93d0e967290b421fb001eb81d5ca7f8a20f0957"
 
 [[package]]
 name = "vn-docker"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.8.0"
+source = "git+https://github.com/vecnode/app-core?tag=v0.8.0#f93d0e967290b421fb001eb81d5ca7f8a20f0957"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "vn-platform"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.8.0"
+source = "git+https://github.com/vecnode/app-core?tag=v0.8.0#f93d0e967290b421fb001eb81d5ca7f8a20f0957"
 dependencies = [
  "command-group",
  "fs4",
@@ -5766,30 +5774,12 @@ dependencies = [
  "sha2 0.11.1",
  "vn-core",
  "vn-docker",
- "zip 8.6.0",
-]
-
-[[package]]
-name = "vn-ranger"
-version = "0.1.9"
-dependencies = [
- "eframe",
- "egui",
- "env_logger",
- "log",
- "opener",
- "serde_json",
- "vn-core",
- "vn-shell",
- "vnr-core",
- "vnr-native",
- "vnr-ui",
 ]
 
 [[package]]
 name = "vn-shell"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.8.0"
+source = "git+https://github.com/vecnode/app-core?tag=v0.8.0#f93d0e967290b421fb001eb81d5ca7f8a20f0957"
 dependencies = [
  "eframe",
  "egui",
@@ -5801,23 +5791,24 @@ dependencies = [
 
 [[package]]
 name = "vn-signature"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.8.0"
+source = "git+https://github.com/vecnode/app-core?tag=v0.8.0#f93d0e967290b421fb001eb81d5ca7f8a20f0957"
 dependencies = [
  "vn-core",
 ]
 
 [[package]]
 name = "vn-ui"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.8.0"
+source = "git+https://github.com/vecnode/app-core?tag=v0.8.0#f93d0e967290b421fb001eb81d5ca7f8a20f0957"
 dependencies = [
  "egui",
+ "vn-core",
 ]
 
 [[package]]
 name = "vnr-core"
-version = "0.1.9"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5827,19 +5818,17 @@ dependencies = [
 
 [[package]]
 name = "vnr-native"
-version = "0.1.9"
+version = "0.2.0"
 dependencies = [
  "cap-std",
  "cfb",
  "directories",
  "hex",
- "is_elevated",
  "log",
  "md-5 0.11.0",
  "minisign",
  "minisign-verify",
  "netstat2",
- "nix 0.31.3",
  "notify",
  "object 0.40.0",
  "plist",
@@ -5864,7 +5853,7 @@ dependencies = [
 
 [[package]]
 name = "vnr-ui"
-version = "0.1.9"
+version = "0.2.0"
 dependencies = [
  "egui",
  "egui_extras",
@@ -6584,7 +6573,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7001,7 +6990,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7135,7 +7124,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.1.9"
+version = "0.2.0"
 dependencies = [
  "vnr-core",
 ]

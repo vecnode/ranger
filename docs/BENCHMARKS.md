@@ -166,3 +166,27 @@ rather than after it.
 
 When a number is missed, this file says so and the target is revised with the reason,
 as the 120 MB target was. When it is not measured, it says that too.
+
+## v0.2.0 — the Clean dry run, measured on 2026-12-27
+
+One development Windows 11 machine with 16 logical processors, a warm directory cache,
+and the 0.2.0 release profile built from this tree. The dry run walked the five
+allowlisted surfaces that exist there — Temporary files, Crash dumps, Internet cache,
+GPU shader cache and Package manager caches — and returned **the same 615,599 entries
+and 65,383,032,417 bytes** after each change. This is one machine's observation, not a
+promise about a cold disk or another filesystem.
+
+| Clean dry run | Wall time |
+|---|---:|
+| 0.2.0 as reviewed (a metadata call per entry, a second read per folder, one thread) | 86.1 s |
+| metadata from the directory listing, one read per folder | 22.4 s |
+| plus a bounded walk pool (up to 16 workers) | **9.0 s** |
+
+That is about **9.6× faster** for the same result. The 9.0 s figure repeated at 9.1 s.
+The walk still never follows a link, leaves its device or goes below the fixed depth.
+
+The Clean page had a second cost the walk did not show: it re-added every item against
+a 615,000-entry selection on each frame (one such lookup loop measured about 0.10 s by
+itself). It now caches the whole-list and ticked totals per dry run or per tick, and
+keeps per-surface counts beside them. After a clean the list is shorter under the same
+run number; its shape is compared so the caches refresh without dropping the ticks.

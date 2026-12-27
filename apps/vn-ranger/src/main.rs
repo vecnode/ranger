@@ -1,4 +1,4 @@
-//! vn-ranger — a quiet, local-only system ranger.
+//! ranger — a quiet, local-only system ranger.
 //!
 //! The binary opens one window and owns the world the interface draws. It also has a
 //! headless mode, used twice: by the person from a terminal, and by the short-lived
@@ -50,7 +50,7 @@ fn main() -> eframe::Result<()> {
     let instance = match vnr_native::instance::acquire() {
         Ok(guard) => Some(guard),
         Err(vnr_native::instance::LockError::Running(message)) if replace => {
-            eprintln!("vn-ranger: {message}; asking it to stop");
+            eprintln!("ranger: {message}; asking it to stop");
             match replace_running() {
                 Some(guard) => {
                     // The window that stopped took its request with it. A request left
@@ -61,7 +61,7 @@ fn main() -> eframe::Result<()> {
                 }
                 None => {
                     eprintln!(
-                        "vn-ranger: the running window did not stop within five seconds. Close \
+                        "ranger: the running window did not stop within five seconds. Close \
                          it, then launch again."
                     );
                     return Ok(());
@@ -69,17 +69,17 @@ fn main() -> eframe::Result<()> {
             }
         }
         Err(vnr_native::instance::LockError::Running(message)) => {
-            eprintln!("vn-ranger: {message}");
+            eprintln!("ranger: {message}");
             record_startup(&message);
             if vnr_native::instance::wake().is_ok() {
-                eprintln!("vn-ranger: the running window has been asked to come forward");
+                eprintln!("ranger: the running window has been asked to come forward");
             }
             return Ok(());
         }
         Err(vnr_native::instance::LockError::Unwritable(reason)) => {
             // A lock is an optimisation, not a precondition. Opening without one is better
             // than not opening, and the window says what happened.
-            eprintln!("vn-ranger: {reason}");
+            eprintln!("ranger: {reason}");
             record_startup(&reason);
             None
         }
@@ -99,7 +99,7 @@ fn main() -> eframe::Result<()> {
     let options = vn_shell::launch::native_options(&vnr_ui::meta());
 
     eframe::run_native(
-        "vn-ranger",
+        "ranger",
         options,
         Box::new(move |cc| Ok(Box::new(app::App::new(cc, background, instance, soak)))),
     )
@@ -114,14 +114,14 @@ fn import_sigma(path: &Path) {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) => {
-            eprintln!("vn-ranger: could not read {}: {error}", path.display());
+            eprintln!("ranger: could not read {}: {error}", path.display());
             std::process::exit(1);
         }
     };
     let import = match vnr_core::sigma::import(&text) {
         Ok(import) => import,
         Err(problem) => {
-            eprintln!("vn-ranger: {} was refused: {problem}", path.display());
+            eprintln!("ranger: {} was refused: {problem}", path.display());
             std::process::exit(1);
         }
     };
@@ -135,24 +135,24 @@ fn import_sigma(path: &Path) {
     let bytes = match serde_json::to_vec_pretty(&pack_to_wire(&pack)) {
         Ok(bytes) => bytes,
         Err(error) => {
-            eprintln!("vn-ranger: could not serialise the pack: {error}");
+            eprintln!("ranger: could not serialise the pack: {error}");
             std::process::exit(1);
         }
     };
     if let Err(error) = std::fs::write(&out, &bytes) {
-        eprintln!("vn-ranger: could not write {}: {error}", out.display());
+        eprintln!("ranger: could not write {}: {error}", out.display());
         std::process::exit(1);
     }
     println!(
-        "vn-ranger: {} rule(s) mapped, {} skipped",
+        "ranger: {} rule(s) mapped, {} skipped",
         import.rules.len(),
         import.skipped.len()
     );
     for skipped in &import.skipped {
         println!("  skipped {}: {}", skipped.title, skipped.reason);
     }
-    println!("vn-ranger: wrote {}", out.display());
-    println!("vn-ranger: it is not active until it is signed; ranger never signs anything");
+    println!("ranger: wrote {}", out.display());
+    println!("ranger: it is not active until it is signed; ranger never signs anything");
 }
 
 /// The wire shape a pack file has, written from a validated pack.
@@ -215,7 +215,7 @@ fn pack_to_wire(pack: &vnr_core::pack::Pack) -> serde_json::Value {
 /// pack that will not load. Nothing here changes a file.
 fn diagnose() {
     let data = vnr_native::paths::data_dir();
-    println!("vn-ranger {}", env!("CARGO_PKG_VERSION"));
+    println!("ranger {}", env!("CARGO_PKG_VERSION"));
     println!(
         "host:    {} {} ({})",
         std::env::consts::OS,
@@ -262,11 +262,11 @@ fn diagnose() {
 
 fn write_headless_report(path: &Path, record: bool) {
     let Some(snapshot) = vnr_native::scan(&|_| {}, &|| false) else {
-        eprintln!("vn-ranger: the scan was cancelled");
+        eprintln!("ranger: the scan was cancelled");
         std::process::exit(1);
     };
     if let Err(error) = vnr_native::store::write_json(&snapshot, path) {
-        eprintln!("vn-ranger: could not write {}: {error}", path.display());
+        eprintln!("ranger: could not write {}: {error}", path.display());
         std::process::exit(1);
     }
     if !record {
@@ -275,7 +275,7 @@ fn write_headless_report(path: &Path, record: bool) {
     let mut journal = match vnr_native::journal::Journal::open() {
         Ok(journal) => journal,
         Err(error) => {
-            eprintln!("vn-ranger: the scan finished, but the journal could not be opened: {error}");
+            eprintln!("ranger: the scan finished, but the journal could not be opened: {error}");
             return;
         }
     };
@@ -288,7 +288,7 @@ fn write_headless_report(path: &Path, record: bool) {
         snapshot.packages.len()
     ));
     if let Err(error) = journal.record_synced(draft) {
-        eprintln!("vn-ranger: the scan finished, but the journal could not be written: {error}");
+        eprintln!("ranger: the scan finished, but the journal could not be written: {error}");
     }
 }
 
@@ -299,7 +299,7 @@ fn write_headless_report(path: &Path, record: bool) {
 /// why the wait is seconds rather than milliseconds.
 fn replace_running() -> Option<vnr_native::instance::InstanceGuard> {
     if let Err(problem) = vnr_native::instance::request_stop() {
-        eprintln!("vn-ranger: {problem}");
+        eprintln!("ranger: {problem}");
         return None;
     }
     for _ in 0..50 {
@@ -325,7 +325,7 @@ fn record_startup(problem: &str) {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
     let line = format!(
-        "{} vn-ranger {}: {problem}\n",
+        "{} ranger {}: {problem}\n",
         vnr_core::utc(now),
         env!("CARGO_PKG_VERSION")
     );

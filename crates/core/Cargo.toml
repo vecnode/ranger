@@ -1,6 +1,6 @@
 [package]
 name = "vnr-core"
-description = "vn-ranger's pure core: facts, snapshots, signatures and reports"
+description = "ranger's pure core: facts, snapshots, signatures and reports"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -7,10 +7,7 @@ use vnr_core::{AutorunScope, ProcessFact, Snapshot};
 use vnr_core::{age, utc};
 
 use crate::widgets::Tone;
-use crate::{
-    Action, ChangeFilter, FindingSort, ProcessFilter, SortKey, TrayState, Ui, View, fonts, icons, look,
-    widgets,
-};
+use crate::{Action, ChangeFilter, ProcessFilter, SortKey, TrayState, Ui, View, fonts, icons, look, widgets};
 
 const PROCESS_FOOTER: f32 = 190.0;
 const STARTUP_FOOTER: f32 = 210.0;
@@ -20,298 +17,6 @@ const TABLE_ROW: f32 = 24.0;
 const BOTTOM_GAP: f32 = 12.0;
 
 impl Ui {
-    /// The overview: the state of the machine at a glance.
-    pub(crate) fn overview(&mut self, ui: &mut egui::Ui, world: &crate::World, actions: &mut Vec<Action>) {
-        let Some(snapshot) = world.snapshot() else {
-            widgets::empty(
-                ui,
-                "Nothing scanned yet",
-                "Ranger has not looked at this machine in this session.",
-            );
-            if ui
-                .add(
-                    egui::Button::new(RichText::new("Run the first scan").color(look::accent_fg(ui)))
-                        .fill(look::accent(ui)),
-                )
-                .clicked()
-            {
-                actions.push(Action::Scan);
-            }
-            return;
-        };
-        let counts = snapshot.counts();
-        let process_count = world.processes().len();
-        let width = ui.available_width();
-        // What the last scan was, where a person reads about the scan, and in the order
-        // they ask it: how long ago, how long it took, and what it covered.
-        widgets::caption(
-            ui,
-            &format!(
-                "Scanned {} · took {} · {} collectors",
-                age(world.now_unix, snapshot.taken_at_unix),
-                describe_duration(snapshot.duration_ms),
-                snapshot.collectors.len()
-            ),
-        );
-        ui.add_space(6.0);
-        let mut facts = vec![
-            (process_count, "processes"),
-            (counts.autoruns, "startup items"),
-            (counts.listeners, "listeners"),
-            (counts.packages, "packages"),
-        ];
-        if !world.changes.is_empty() {
-            facts.push((world.changes.len(), "changes from the baseline"));
-        }
-        inventory(ui, &facts);
-        ui.add_space(10.0);
-
-        let attention = world
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == vnr_core::Severity::Attention)
-            .count();
-        let notice = world
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == vnr_core::Severity::Notice)
-            .count();
-        let info = world.findings.len().saturating_sub(attention + notice);
-        widgets::card(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Findings").family(fonts::semibold()));
-                if attention > 0 {
-                    widgets::badge(ui, "ATTENTION", Tone::Warn);
-                }
-            });
-            ui.add_space(4.0);
-            if world.findings.is_empty() {
-                ui.label(
-                    RichText::new(
-                        "No rule fired on this scan. That is what ranger saw, not a verdict that the machine is clean.",
-                    )
-                    .size(11.0)
-                    .color(look::muted(ui)),
-                );
-            } else {
-                ui.label(
-                    RichText::new(format!(
-                        "{} finding(s) · {attention} attention · {notice} notice · {info} info",
-                        world.findings.len()
-                    ))
-                    .size(11.5),
-                );
-                if ui.button("Open Findings").clicked() {
-                    self.view = View::Findings;
-                }
-            }
-        });
-        ui.add_space(10.0);
-
-        widgets::card(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Baseline").family(fonts::semibold()));
-                if world.baseline.is_some() {
-                    widgets::badge(ui, "ACCEPTED", Tone::Ok);
-                }
-            });
-            ui.add_space(4.0);
-            match &world.baseline {
-                Some(baseline) => {
-                    ui.label(
-                        RichText::new(format!(
-                            "Accepted {} ago. {} difference(s) from it now.",
-                            age(world.now_unix, baseline.taken_at_unix),
-                            world.changes.len()
-                        ))
-                        .size(11.0)
-                        .color(look::muted(ui)),
-                    );
-                    if ui.button("Re-baseline this scan").clicked() {
-                        actions.push(Action::AcceptBaseline);
-                    }
-                }
-                None => {
-                    ui.label(
-                        RichText::new(
-                            "No baseline yet. Accepting a scan records this machine as normal today, so a later scan can say what changed.",
-                        )
-                        .size(11.0)
-                        .color(look::muted(ui)),
-                    );
-                    if world.snapshot().is_some() && ui.button("Accept this scan as the baseline").clicked() {
-                        actions.push(Action::AcceptBaseline);
-                    }
-                }
-            }
-        });
-        ui.add_space(10.0);
-
-        if snapshot.has_matches() {
-            signature_matches_card(ui, snapshot);
-        } else {
-            signature_card(ui, snapshot, actions);
-        }
-        ui.add_space(10.0);
-
-        if width >= 720.0 {
-            ui.columns(2, |columns| {
-                startup_preview(&mut columns[0], snapshot);
-                listener_preview(&mut columns[1], snapshot);
-            });
-        } else {
-            startup_preview(ui, snapshot);
-            ui.add_space(8.0);
-            listener_preview(ui, snapshot);
-        }
-        ui.add_space(10.0);
-        collectors_card(ui, snapshot);
-    }
-
-    /// The rules' findings, with the evidence behind each one.
-    pub(crate) fn findings(&mut self, ui: &mut egui::Ui, world: &crate::World, _actions: &mut Vec<Action>) {
-        if world.findings.is_empty() {
-            widgets::empty(
-                ui,
-                "No findings",
-                "None of the 15 rules fired on this scan. That is a statement about the facts ranger could see, not a verdict that the machine is clean.",
-            );
-            if !world.suppressions.is_empty() {
-                ui.label(
-                    RichText::new(format!(
-                        "{} suppression(s) are active and may be hiding a finding.",
-                        world.suppressions.len()
-                    ))
-                    .size(11.0)
-                    .color(look::muted(ui)),
-                );
-            }
-            return;
-        }
-
-        let attention = world
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == vnr_core::Severity::Attention)
-            .count();
-        let notice = world
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == vnr_core::Severity::Notice)
-            .count();
-        let info = world.findings.len().saturating_sub(attention + notice);
-
-        // Filters stay above the list so a long scan remains navigable.
-        ui.horizontal_wrapped(|ui| {
-            for (label, value, count) in [
-                ("All", None, world.findings.len()),
-                ("Attention", Some(vnr_core::Severity::Attention), attention),
-                ("Notice", Some(vnr_core::Severity::Notice), notice),
-                ("Info", Some(vnr_core::Severity::Info), info),
-            ] {
-                let selected = self.finding_severity == value;
-                if widgets::chip(ui, selected, &format!("{label} ({count})")).clicked() {
-                    self.finding_severity = value;
-                }
-            }
-            ui.add_space(8.0);
-            widgets::search_field(
-                ui,
-                &mut self.finding_query,
-                "Filter by rule, subject or evidence",
-                230.0,
-            );
-            if (self.finding_severity.is_some() || !self.finding_query.trim().is_empty())
-                && ui.button("Clear").clicked()
-            {
-                self.finding_severity = None;
-                self.finding_query.clear();
-            }
-        });
-        ui.add_space(6.0);
-
-        let needle = self.finding_query.trim().to_lowercase();
-        let matches = |finding: &vnr_core::Finding| {
-            let severity_ok = self
-                .finding_severity
-                .is_none_or(|severity| finding.severity == severity);
-            let text_ok = needle.is_empty()
-                || finding.title.to_lowercase().contains(&needle)
-                || finding.subject_label.to_lowercase().contains(&needle)
-                || finding.rule_id.contains(&needle)
-                || finding
-                    .evidence
-                    .iter()
-                    .any(|line| line.to_lowercase().contains(&needle));
-            severity_ok && text_ok
-        };
-
-        let mut shown: Vec<&vnr_core::Finding> =
-            world.findings.iter().filter(|finding| matches(finding)).collect();
-        shown.sort_by(|a, b| match self.finding_sort {
-            FindingSort::Severity => b
-                .severity
-                .rank()
-                .cmp(&a.severity.rank())
-                .then_with(|| a.rule_id.cmp(&b.rule_id))
-                .then_with(|| a.subject.cmp(&b.subject)),
-            FindingSort::Rule => a
-                .rule_id
-                .cmp(&b.rule_id)
-                .then_with(|| b.severity.rank().cmp(&a.severity.rank()))
-                .then_with(|| a.subject.cmp(&b.subject)),
-            FindingSort::Subject => a
-                .subject_label
-                .to_lowercase()
-                .cmp(&b.subject_label.to_lowercase())
-                .then_with(|| a.rule_id.cmp(&b.rule_id)),
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Sort").size(10.5).color(look::muted(ui)));
-            for sort in FindingSort::ALL {
-                if widgets::chip(ui, self.finding_sort == sort, sort.label()).clicked() {
-                    self.finding_sort = sort;
-                }
-            }
-        });
-        ui.label(
-            RichText::new(format!(
-                "Showing {} of {} finding(s)",
-                shown.len(),
-                world.findings.len()
-            ))
-            .size(10.5)
-            .color(look::muted(ui)),
-        );
-        ui.add_space(4.0);
-
-        let mut target = None;
-        if shown.is_empty() {
-            widgets::empty(
-                ui,
-                "No findings match this filter",
-                "Change the severity or the text to see the rest of this scan.",
-            );
-        } else {
-            egui::ScrollArea::vertical()
-                .id_salt("findings")
-                .auto_shrink([false, false])
-                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
-                .show(ui, |ui| {
-                    for finding in shown {
-                        if finding_card(ui, finding) {
-                            target = Some(finding.clone());
-                        }
-                        ui.add_space(8.0);
-                    }
-                });
-        }
-        if let Some(finding) = target {
-            self.suppress_target = Some(finding);
-            self.suppress_reason.clear();
-        }
-    }
-
     /// The process table and its detail footer.
     pub(crate) fn processes(&mut self, ui: &mut egui::Ui, world: &crate::World) {
         let processes = world.processes();
@@ -464,7 +169,7 @@ impl Ui {
         let caption = ui.label(
             RichText::new(format!(
                 "{} of {} processes{}{}",
-                visible.len(),
+                rows.len(),
                 processes.len(),
                 group_note,
                 live_note
@@ -676,7 +381,7 @@ impl Ui {
             if ui
                 .button("Add a startup entry…")
                 .on_hover_text(
-                    "Register a program to start with this account. Ranger writes one value in \
+                    "Register a program to start with the signed-in user. Ranger writes one value in \
                      your own Run key and records it in the journal first.",
                 )
                 .clicked()
@@ -830,77 +535,14 @@ impl Ui {
         }
     }
 
-    /// The places ranger knows how to clean, measured and not touched.
-    ///
-    /// This view has no delete verb on purpose. It answers "how much is there, and what would
-    /// ranger keep" — the two questions a person has before they decide to clean anything —
-    /// and the removal itself is the existing allowlisted card in Actions, with its totals,
-    /// its confirmation and its journal. A second removal path in a second view is how a
-    /// security tool grows two answers to one question.
+    /// The Clean page: measured categories, their preview and the review dialog.
     pub(crate) fn clean(
         &mut self,
         ui: &mut egui::Ui,
         world: &crate::World,
         actions: &mut Vec<crate::Action>,
     ) {
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .button("Measure")
-                .on_hover_text(
-                    "Walk the places ranger is allowed to clean, count what is past the age each \
-                     one keeps, and write nothing anywhere.",
-                )
-                .clicked()
-            {
-                actions.push(crate::Action::PreviewClean);
-            }
-            if ui
-                .button("Clean in Actions…")
-                .on_hover_text(
-                    "The removal is the allowlisted card, with the totals on screen and the \
-                     journal written first.",
-                )
-                .clicked()
-            {
-                actions.push(crate::Action::SetView(crate::View::Actions));
-            }
-        });
-        ui.add_space(6.0);
-        let Some(report) = world.clean.as_ref() else {
-            ui.label(
-                RichText::new(
-                    "Nothing has been measured yet. Measure walks the places ranger is allowed to \
-                     clean and counts what is past the age each one keeps; it reads names, sizes \
-                     and times, and writes nothing.",
-                )
-                .size(11.5)
-                .color(look::muted(ui)),
-            );
-            ui.add_space(8.0);
-            places_table(ui, None);
-            return;
-        };
-        ui.label(
-            RichText::new(format!(
-                "Measured {} place(s) in this dry run, {} across {} entries. Nothing was removed \
-                 and nothing was recorded.",
-                report.surfaces.len(),
-                vn_core::bytes::format_bytes(measured_totals(report).1),
-                measured_totals(report).2
-            ))
-            .size(11.5)
-            .color(look::muted(ui)),
-        );
-        ui.add_space(6.0);
-        places_table(ui, Some(report));
-        if report.cancelled {
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new("The walk stopped before it finished.")
-                    .size(11.0)
-                    .color(look::warn(ui)),
-            );
-        }
+        crate::clean::page(ui, world, &mut self.clean, actions);
     }
 
     /// The listener table.
@@ -1023,7 +665,8 @@ impl Ui {
         );
         if let Some(pid) = clicked_pid {
             self.selected_process = Some(pid);
-            self.view = View::Processes;
+            self.view = View::Scout;
+            self.scout_tab = crate::ScoutTab::Processes;
             self.search.clear();
             ui.ctx().request_repaint();
         }
@@ -1787,7 +1430,7 @@ impl Ui {
             }
             ui.label(
                 RichText::new(
-                    "An administrator scan can read services, other users' startup items and sockets that a standard account cannot. Windows asks for consent; the elevated copy writes one report and exits. It does not stay open and it does not delete anything.",
+                    "An administrator scan can read services, other users' startup items and sockets that an unelevated scan cannot. Windows asks for consent; the elevated copy writes one report and exits. It does not stay open and it does not delete anything.",
                 )
                 .size(11.5)
                 .color(look::muted(ui)),
@@ -2011,7 +1654,7 @@ impl Ui {
             ui.label(RichText::new("About").family(fonts::semibold()));
             ui.label(
                 RichText::new(format!(
-                    "vn-ranger {} · MIT · Rust and egui, no webview.",
+                    "ranger {} · MIT · Rust and egui, no webview.",
                     world.version
                 ))
                 .size(11.5)
@@ -2029,237 +1672,6 @@ impl Ui {
             }
         });
     }
-}
-
-fn signature_matches_card(ui: &mut egui::Ui, snapshot: &Snapshot) {
-    widgets::card(ui, |ui| {
-        ui.horizontal(|ui| {
-            widgets::badge(ui, "SIGNATURE MATCH", Tone::Danger);
-            ui.label(
-                RichText::new(format!(
-                    "{} file(s) matched a local signature",
-                    snapshot.signatures.matches.len()
-                ))
-                .size(12.5)
-                .family(fonts::semibold()),
-            );
-        });
-        ui.add_space(4.0);
-        for hit in snapshot.signatures.matches.iter().take(5) {
-            ui.label(RichText::new(format!("{} · {}", hit.name, hit.path)).size(11.5));
-        }
-        if snapshot.signatures.matches.len() > 5 {
-            ui.label(
-                RichText::new(format!("and {} more", snapshot.signatures.matches.len() - 5))
-                    .size(11.5)
-                    .color(look::muted(ui)),
-            );
-        }
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(
-                "A hash match is a fact about a file, not a diagnosis of the machine. Quarantine and removal arrive in v0.1.4.",
-            )
-            .size(11.0)
-            .color(look::muted(ui)),
-        );
-    });
-}
-
-fn signature_card(ui: &mut egui::Ui, snapshot: &Snapshot, actions: &mut Vec<Action>) {
-    widgets::card(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Local signature database").family(fonts::semibold()));
-            widgets::badge(ui, &format!("{} LOADED", snapshot.signatures.loaded), Tone::Ok);
-        });
-        ui.label(
-            RichText::new(if snapshot.signatures.algorithms.is_empty() {
-                "No algorithms loaded.".to_owned()
-            } else {
-                format!(
-                    "Hash signatures: {}. The built-in EICAR test signature is always present.",
-                    snapshot.signatures.algorithms.join(", ")
-                )
-            })
-            .size(11.5)
-            .color(look::muted(ui)),
-        );
-        for note in snapshot.signatures.notes.iter().take(2) {
-            ui.label(RichText::new(note.as_str()).size(11.0).color(look::muted(ui)));
-        }
-        ui.horizontal(|ui| {
-            if ui.button("Self-test").clicked() {
-                actions.push(Action::SelfTest);
-            }
-            if ui.button("Open signatures folder").clicked() {
-                actions.push(Action::OpenSignaturesDir);
-            }
-        });
-    });
-}
-
-/// How many entries a dry run counted and how much they weigh.
-///
-/// One place decides what "the total" means, so the sentence over the table and any later
-/// summary cannot disagree about a number a person uses to decide whether to clean.
-fn measured_totals(report: &crate::world::CleanReport) -> (usize, u64, usize) {
-    let bytes = report
-        .surfaces
-        .iter()
-        .map(crate::world::CleanSurface::bytes)
-        .sum();
-    let entries = report
-        .surfaces
-        .iter()
-        .map(crate::world::CleanSurface::entries)
-        .sum();
-    (report.surfaces.len(), bytes, entries)
-}
-
-/// Every place ranger is allowed to clean, measured or not.
-///
-/// The table is the allowlist, not the measurement: a place that was not measured still
-/// appears, so "nothing here" and "not looked at" are different rows rather than the same
-/// silence.
-fn places_table(ui: &mut egui::Ui, report: Option<&crate::world::CleanReport>) {
-    egui::Grid::new("clean-places")
-        .num_columns(5)
-        .spacing([16.0, 6.0])
-        .striped(true)
-        .show(ui, |ui| {
-            for header in ["Place", "Used by", "Entries", "Size", "Kept"] {
-                ui.label(
-                    RichText::new(header)
-                        .size(10.5)
-                        .color(look::muted(ui))
-                        .family(fonts::semibold()),
-                );
-            }
-            ui.end_row();
-            for surface in vnr_core::action::Surface::ALL {
-                let measured = report.and_then(|report| {
-                    report
-                        .surfaces
-                        .iter()
-                        .find(|measured| measured.id == surface.id())
-                });
-                ui.label(RichText::new(surface.label()).size(11.5));
-                ui.label(
-                    RichText::new(match measured {
-                        Some(measured) => format!("{} folder(s)", measured.roots),
-                        None if report.is_some() => "none here".to_owned(),
-                        None => "not measured".to_owned(),
-                    })
-                    .size(11.0)
-                    .color(look::muted(ui)),
-                );
-                ui.label(
-                    RichText::new(match measured {
-                        Some(measured) => measured.entries().to_string(),
-                        None => "—".to_owned(),
-                    })
-                    .size(11.0)
-                    .monospace(),
-                );
-                ui.label(
-                    RichText::new(match measured {
-                        Some(measured) => vn_core::bytes::format_bytes(measured.bytes()),
-                        None => "—".to_owned(),
-                    })
-                    .size(11.0)
-                    .monospace(),
-                );
-                ui.label(
-                    RichText::new(match measured {
-                        Some(measured) => format!(
-                            "{} young, {} links, {} other volume",
-                            measured.skipped_young, measured.skipped_links, measured.skipped_devices
-                        ),
-                        None => "—".to_owned(),
-                    })
-                    .size(10.5)
-                    .color(look::muted(ui)),
-                );
-                ui.end_row();
-            }
-        });
-}
-
-fn startup_preview(ui: &mut egui::Ui, snapshot: &Snapshot) {
-    widgets::card(ui, |ui| {
-        ui.label(RichText::new("Startup items").family(fonts::semibold()));
-        ui.add_space(4.0);
-        if snapshot.autoruns.is_empty() {
-            ui.label(RichText::new("None visible.").size(11.5).color(look::muted(ui)));
-        }
-        for autorun in snapshot.autoruns.iter().take(6) {
-            ui.horizontal(|ui| {
-                widgets::badge(ui, autorun.scope.label(), scope_tone(autorun.scope));
-                ui.add(egui::Label::new(RichText::new(autorun.name.as_str()).size(11.5)).truncate());
-            });
-        }
-    });
-}
-
-fn listener_preview(ui: &mut egui::Ui, snapshot: &Snapshot) {
-    widgets::card(ui, |ui| {
-        ui.label(RichText::new("Listening on all interfaces").family(fonts::semibold()));
-        ui.add_space(4.0);
-        let public: Vec<_> = snapshot
-            .listeners
-            .iter()
-            .filter(|listener| listener.public)
-            .collect();
-        if public.is_empty() {
-            ui.label(
-                RichText::new("Nothing is bound to a public interface.")
-                    .size(11.5)
-                    .color(look::muted(ui)),
-            );
-        }
-        for listener in public.iter().take(6) {
-            ui.horizontal(|ui| {
-                widgets::badge(ui, listener.protocol.label(), Tone::Warn);
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(format!(
-                            "{}:{} · {}",
-                            listener.address,
-                            listener.port,
-                            listener.process.as_deref().unwrap_or("unknown")
-                        ))
-                        .size(11.0)
-                        .monospace(),
-                    )
-                    .truncate(),
-                );
-            });
-        }
-    });
-}
-
-fn collectors_card(ui: &mut egui::Ui, snapshot: &Snapshot) {
-    widgets::card(ui, |ui| {
-        ui.label(RichText::new("What was checked").family(fonts::semibold()));
-        ui.add_space(4.0);
-        for status in &snapshot.collectors {
-            ui.horizontal(|ui| {
-                health(ui, status.state);
-                ui.add_sized(
-                    [180.0, 18.0],
-                    egui::Label::new(RichText::new(status.label.as_str()).size(11.5)),
-                );
-                ui.label(
-                    RichText::new(status.items.to_string())
-                        .size(11.0)
-                        .color(look::muted(ui)),
-                );
-            });
-            if let Some(reason) = &status.reason {
-                ui.label(RichText::new(reason.as_str()).size(11.0).color(look::muted(ui)));
-            }
-        }
-    });
 }
 
 fn detail_footer(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui)) {
@@ -2411,53 +1823,6 @@ fn startup_detail_body(
     });
 }
 
-fn finding_card(ui: &mut egui::Ui, finding: &vnr_core::Finding) -> bool {
-    let mut suppress = false;
-    let tone = match finding.severity {
-        vnr_core::Severity::Attention => Tone::Warn,
-        vnr_core::Severity::Notice => Tone::Accent,
-        vnr_core::Severity::Info => Tone::Na,
-    };
-    widgets::card(ui, |ui| {
-        ui.horizontal(|ui| {
-            widgets::badge(ui, finding.severity.label(), tone);
-            ui.label(RichText::new(&finding.title).size(12.5).family(fonts::semibold()));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Suppress…").clicked() {
-                    suppress = true;
-                }
-                widgets::badge(ui, finding.confidence.label(), Tone::Na);
-            });
-        });
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new(finding.subject_label.as_str())
-                .size(10.5)
-                .color(look::muted(ui)),
-        );
-        ui.add_space(6.0);
-        for line in &finding.evidence {
-            widgets::icon_label(ui, icons::Icon::Dot, line, Tone::Na);
-        }
-        ui.add_space(6.0);
-        ui.label(RichText::new("Why").size(10.0).color(look::muted(ui)));
-        ui.add(egui::Label::new(RichText::new(&finding.why).size(11.5)).wrap());
-        ui.add_space(4.0);
-        ui.label(RichText::new("Likely benign").size(10.0).color(look::ok(ui)));
-        ui.add(egui::Label::new(RichText::new(&finding.benign).size(11.0).color(look::muted(ui))).wrap());
-        ui.add_space(4.0);
-        ui.label(RichText::new("What to do").size(10.0).color(look::muted(ui)));
-        ui.add(egui::Label::new(RichText::new(&finding.remediation).size(11.0)).wrap());
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(format!("{} · {}", finding.rule_id, finding.subject))
-                .size(9.5)
-                .color(look::muted(ui)),
-        );
-    });
-    suppress
-}
-
 fn change_row(ui: &mut egui::Ui, change: &vnr_core::Change) {
     ui.horizontal_wrapped(|ui| {
         widgets::badge(ui, change.kind.label(), Tone::Na);
@@ -2506,20 +1871,6 @@ fn event_row(ui: &mut egui::Ui, event: &vnr_core::TimelineEvent) {
             .wrap(),
         );
     });
-}
-
-/// How long a scan took, at the precision a person reads: tenths of a second.
-///
-/// A scan is either under a second, where milliseconds are the interesting fact, or over
-/// it, where a tenth is. Printing `1.438 s` invites a precision nobody acts on.
-fn describe_duration(milliseconds: u64) -> String {
-    if milliseconds < 1000 {
-        format!("{milliseconds} ms")
-    } else {
-        #[allow(clippy::cast_precision_loss)]
-        let seconds = milliseconds as f64 / 1000.0;
-        format!("{seconds:.1} s")
-    }
 }
 
 fn table_header(ui: &mut egui::Ui, text: &str) {
@@ -2728,38 +2079,6 @@ fn filter_listener(listener: &vnr_core::ListenerFact, needle: &str) -> bool {
         || listener.port.to_string().contains(needle)
 }
 
-/// A health badge for a collector state.
-fn health(ui: &mut egui::Ui, state: vnr_core::CollectorState) {
-    let tone = match state {
-        vnr_core::CollectorState::Ok => Tone::Ok,
-        vnr_core::CollectorState::Partial => Tone::Warn,
-        vnr_core::CollectorState::Unavailable => Tone::Na,
-    };
-    widgets::badge(ui, state.label(), tone);
-}
-
-/// The counts an inspector opens with: one row, the number first and its label after.
-///
-/// A row rather than four cards. Four boxes of equal size made the overview read as a
-/// dashboard, where the eye compares boxes instead of reading the machine; a row of small
-/// figures reads as the top line of an inventory, which is what it is.
-fn inventory(ui: &mut egui::Ui, items: &[(usize, &str)]) {
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        for (index, (value, label)) in items.iter().enumerate() {
-            if index > 0 {
-                ui.label(RichText::new("·").size(11.0).color(look::muted(ui)));
-            }
-            ui.label(
-                RichText::new(value.to_string())
-                    .size(12.5)
-                    .family(fonts::semibold()),
-            );
-            ui.label(RichText::new(*label).size(11.0).color(look::muted(ui)));
-        }
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2837,57 +2156,6 @@ mod tests {
 
         let flat = lines_for(&rows, crate::ProcessGrouping::None, &[]);
         assert_eq!(counts(&flat), (0, 4));
-    }
-
-    #[test]
-    fn a_dry_run_totals_are_the_sum_of_its_places() {
-        let report = crate::world::CleanReport {
-            run: 1,
-            surfaces: vec![
-                crate::world::CleanSurface {
-                    id: "win.temp".to_owned(),
-                    label: "Temporary files".to_owned(),
-                    roots: 2,
-                    opt_in: false,
-                    items: vec![
-                        crate::world::CleanItem {
-                            path: "a".to_owned(),
-                            bytes: 10,
-                            is_dir: false,
-                        },
-                        crate::world::CleanItem {
-                            path: "b".to_owned(),
-                            bytes: 0,
-                            is_dir: true,
-                        },
-                    ],
-                    skipped_young: 3,
-                    skipped_links: 0,
-                    skipped_devices: 0,
-                    skipped_excluded: 1,
-                },
-                crate::world::CleanSurface {
-                    id: "win.gpu".to_owned(),
-                    label: "GPU shader cache".to_owned(),
-                    roots: 1,
-                    opt_in: false,
-                    items: vec![crate::world::CleanItem {
-                        path: "c".to_owned(),
-                        bytes: 90,
-                        is_dir: false,
-                    }],
-                    skipped_young: 0,
-                    skipped_links: 0,
-                    skipped_devices: 0,
-                    skipped_excluded: 0,
-                },
-            ],
-            cancelled: false,
-        };
-        let (places, bytes, entries) = measured_totals(&report);
-        assert_eq!(places, 2);
-        assert_eq!(bytes, 100, "sizes add up across surfaces");
-        assert_eq!(entries, 3, "an empty folder is an entry with no bytes");
     }
 
     #[test]

@@ -15,26 +15,32 @@ use egui::{Color32, Ui};
 use crate::theme::{self, Accent, Brand, Geometry, Mark, Palette};
 use crate::widgets;
 
-/// vn-ranger's identity.
+/// The label size of a quiet control: a little smaller than the suite's button text.
 ///
-/// The tagline is the sentence the top bar has always carried. The accent and the mark are
-/// the suite's ember — the colour inside ranger's crystal — and the geometry is the window the
-/// application was measured against: a 248-point rail, a 58-point top bar, and 32-point rows.
+/// A control that lives on the top bar or inside a notice has to stay beside the page's
+/// prose, not above it. This is the one place the type scale steps below micro (11).
+pub const QUIET_TEXT: f32 = 10.5;
+
+/// ranger's identity.
+///
+/// The tagline names the three jobs. The accent and the mark are the suite's ember — the
+/// colour inside ranger's crystal — and the geometry is the app-core v0.8.0 window: a
+/// 264-point rail, a 58-point top bar, and a 1400 × 900 starting window.
 pub const BRAND: Brand = Brand {
-    name: "vn-ranger",
-    tagline: "A quiet ranger for your machine.",
+    name: "ranger",
+    tagline: "Cleaner, checker and scout.",
     accent: Accent::EMBER,
     mark: Mark::EMBER,
     geometry: Geometry {
-        radius: 10,
-        radius_small: 6,
-        sidebar_width: 248.0,
+        radius: 6,
+        radius_small: 4,
+        sidebar_width: 264.0,
         content_margin: 20.0,
         content_max_width: 1_440.0,
-        window_start: [1_240.0, 820.0],
-        window_min: [980.0, 700.0],
+        window_start: [1_400.0, 900.0],
+        window_min: [980.0, 740.0],
         top_bar: 58.0,
-        rail_row: 32.0,
+        rail_row: 44.0,
         rail_foot: 64.0,
     },
 };
@@ -55,6 +61,57 @@ pub fn muted(ui: &Ui) -> Color32 {
 #[must_use]
 pub fn border(ui: &Ui) -> Color32 {
     palette(ui).border
+}
+
+/// Give the controls drawn in this scope the quiet treatment.
+///
+/// egui's built-in dark theme fills a secondary button grey; app-core's palette has no grey
+/// in it. A quiet control is the app-core surface colours on hover only — text at rest,
+/// `surface_2` while pointed at, `surface_3` while held or open — and its label carries the
+/// affordance. Use it for the top bar's menu buttons and for a warning card's dismiss.
+pub fn quiet_controls(ui: &mut Ui) {
+    let palette = palette(ui);
+    let widgets = &mut ui.style_mut().visuals.widgets;
+    widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+    widgets.hovered.weak_bg_fill = palette.surface_2;
+    widgets.active.weak_bg_fill = palette.surface_3;
+    widgets.open.weak_bg_fill = palette.surface_3;
+    widgets.inactive.bg_stroke = egui::Stroke::NONE;
+    widgets.hovered.bg_stroke = egui::Stroke::NONE;
+    widgets.active.bg_stroke = egui::Stroke::NONE;
+    widgets.open.bg_stroke = egui::Stroke::NONE;
+    widgets.inactive.fg_stroke = egui::Stroke::new(1.0, palette.text_2);
+    widgets.hovered.fg_stroke = egui::Stroke::new(1.0, palette.text);
+    widgets.active.fg_stroke = egui::Stroke::new(1.0, palette.text);
+    widgets.open.fg_stroke = egui::Stroke::new(1.0, palette.text);
+    ui.style_mut()
+        .text_styles
+        .insert(egui::TextStyle::Button, egui::FontId::proportional(QUIET_TEXT));
+}
+
+/// Point egui's own widgets at app-core's surface colours.
+///
+/// `vn_ui::theme` paints the suite's widgets from its palette, but the `weak_bg_fill` that
+/// a plain `ui.button`, `ComboBox` or `Checkbox` reads stays at egui's built-in neutral
+/// grey. That is the grey on the old Settings buttons and the sort menu. Replacing those
+/// fills with the palette's surface steps makes a raw egui control sit in the same colour
+/// world as the suite's `widgets::button`.
+///
+/// The shell re-applies the theme itself when the light/dark choice changes, so the caller
+/// applies this again after that; it is two style writes and cheap.
+pub fn apply_button_surfaces(ctx: &egui::Context) {
+    let palette = theme::palette(ctx);
+    ctx.all_styles_mut(|style| {
+        let widgets = &mut style.visuals.widgets;
+        widgets.inactive.weak_bg_fill = palette.surface;
+        widgets.hovered.weak_bg_fill = palette.surface_2;
+        widgets.active.weak_bg_fill = palette.surface_3;
+        widgets.open.weak_bg_fill = palette.surface_3;
+        widgets.inactive.bg_stroke = egui::Stroke::new(1.0, palette.border_2);
+        widgets.hovered.bg_stroke = egui::Stroke::new(1.0, palette.accent_border);
+        widgets.active.bg_stroke = egui::Stroke::new(1.0, palette.accent_border);
+        widgets.open.bg_stroke = egui::Stroke::new(1.0, palette.border_2);
+    });
 }
 
 /// The surface a card is drawn on.
@@ -130,8 +187,8 @@ mod tests {
 
     #[test]
     fn the_brand_names_the_application_and_keeps_its_sentence() {
-        assert_eq!(BRAND.name, "vn-ranger");
-        assert_eq!(BRAND.tagline, "A quiet ranger for your machine.");
+        assert_eq!(BRAND.name, "ranger");
+        assert_eq!(BRAND.tagline, "Cleaner, checker and scout.");
     }
 
     #[test]
@@ -143,8 +200,8 @@ mod tests {
 
     #[test]
     fn the_geometry_is_the_window_the_application_was_measured_against() {
-        assert_eq!(BRAND.geometry.sidebar_width, 248.0);
+        assert_eq!(BRAND.geometry.sidebar_width, 264.0);
         assert_eq!(BRAND.geometry.top_bar, 58.0);
-        assert_eq!(BRAND.geometry.window_min, [980.0, 700.0]);
+        assert_eq!(BRAND.geometry.window_min, [980.0, 740.0]);
     }
 }

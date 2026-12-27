@@ -417,7 +417,12 @@ changed the following positions; they are decisions now, not open questions.
    links, no device crossing, fixed depth, one age per surface) are unchanged.
 7. **The gate is local; GitHub only releases.** `cargo xtask ci` stays the full local
    check, including the Linux and macOS cross-target clippy runs. GitHub Actions no longer
-   runs a pull-request CI job or a separate build gate: the one workflow is the release
-   on a `v*` tag, it builds the single Windows x86_64 zip, and it always marks that
-   release as latest. The release title is the version alone (`X.Y.Z`). The README,
-   `docs/RELEASES.md` and `AGENTS.md` say so.
+   runs a pull-request CI job or compiles anything: the one workflow publishes the
+   release for a `v*` tag, titled with the version alone (`X.Y.Z`), and always marks it
+   latest. The README, `docs/RELEASES.md` and `AGENTS.md` say so.
+8. **0.2.1: a release is the repository archive.** The README's Install section is gone:
+   there is no prebuilt binary to download and no custom asset attached to a release.
+   GitHub's own Source code (zip) and Source code (tar.gz) archives are the download,
+   and people compile from the tagged source with `cargo build --release --locked`
+   (Rust 1.95 or newer). The release workflow only creates or re-titles the release and
+   marks it latest; it does not check out or build the tree.

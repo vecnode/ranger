@@ -1,12 +1,11 @@
 name: Release
 
-# One tag, one small Windows zip. macOS and Linux build from the tagged source with
-# scripts/run.sh; this workflow does not compile or publish binaries for them, and it
-# publishes no source archive or separate checksum file. The one zip is the release.
+# A release is the repository archive, not a built program. Pushing a v* tag (or
+# dispatching this workflow for an existing tag) publishes the release titled with the
+# version alone and marks it latest. GitHub attaches its own Source code (zip / tar.gz)
+# archives to every release; this workflow compiles nothing and uploads no asset.
 #
-# The gate is local: run `cargo xtask ci` before tagging. GitHub Actions runs this
-# workflow and nothing else — no pull-request check, no other build — and always publishes
-# the zip as the latest release.
+# The gate is local: run `cargo xtask ci` before tagging.
 
 on:
   push:
@@ -14,78 +13,30 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to rebuild and publish the single zip for'
+        description: 'Existing tag to publish as a release'
         required: true
 
 permissions:
   contents: write
 
 env:
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: '0'
-  STEM: ranger
-  # The release steps use gh without a checkout in older versions of this workflow;
-  # naming the repository keeps those commands independent of local git state.
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  build:
-    name: Windows x86_64 zip
-    runs-on: windows-latest
-    timeout-minutes: 60
+  publish:
+    name: Publish the repository archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release-x86_64-pc-windows-msvc
-          cache-on-failure: true
-
-      - name: Build with the static CRT and the size-first profile
-        env:
-          RUSTFLAGS: '-C target-feature=+crt-static'
-        run: cargo build --release --locked -p ranger --target x86_64-pc-windows-msvc
-
-      - name: Package the one zip
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          VERSION="${TAG#v}"
-          ROOT="${STEM}-${VERSION}"
-          NAME="${STEM}-${VERSION}-windows-x86_64"
-          rm -rf dist
-          mkdir -p "dist/${ROOT}"
-          cp "target/x86_64-pc-windows-msvc/release/ranger.exe" "dist/${ROOT}/"
-          cp README.md LICENSE THIRD-PARTY-NOTICES.md "dist/${ROOT}/"
-          # The Windows bsdtar writes forward-slash zip entries. The folder is zipped
-          # whole, so unpacking gives one directory with the binary and its notices.
-          "/c/Windows/System32/tar.exe" -a -c -f "dist/${NAME}.zip" -C dist "${ROOT}"
-          echo "ASSET=${NAME}.zip" >> "$GITHUB_ENV"
-          echo "TAG=${TAG}" >> "$GITHUB_ENV"
-
-      - name: Publish the single asset
+      - name: Publish the release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           VERSION="${TAG#v}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --title "${VERSION}" --generate-notes
+            gh release create "$TAG" --verify-tag --draft --title "${VERSION}" --generate-notes
           fi
-          # A rerun of the same tag must still leave exactly one zip, not accumulate
-          # another copy or keep an old checksum/source asset beside it.
-          while IFS= read -r old; do
-            if [ -n "$old" ] && [ "$old" != "$ASSET" ]; then
-              gh release delete-asset "$TAG" "$old" --yes
-            fi
-          done < <(gh release view "$TAG" --json assets --jq '.assets[].name')
-          gh release upload "$TAG" "dist/${ASSET}" --clobber
-          gh release edit "$TAG" --draft=false --latest --prerelease=false
+          gh release edit "$TAG" --title "${VERSION}" --draft=false --latest --prerelease=false
